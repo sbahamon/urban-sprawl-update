@@ -1,0 +1,22 @@
+[project]
+name = "urban-sprawl-update"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.4.2",
+    "openpyxl>=3.1.5",
+    "pandas>=3.0.0",
+    "plotly>=6.5.2",
+    "pyarrow>=23.0.0",
+    "pypdf>=6.7.0",
+    "requests>=2.32.5",
+    "statsmodels>=0.14.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-mock>=3.15.1",
+]

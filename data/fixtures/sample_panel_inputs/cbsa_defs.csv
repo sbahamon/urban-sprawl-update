@@ -1,0 +1,8 @@
+state_fips,county_fips,is_metro,central_city,cbsa_code,cbsa_title
+48,201,1,1,26420,"Houston-The Woodlands-Sugar Land, TX"
+48,113,1,1,19100,"Dallas-Fort Worth-Arlington, TX"
+48,029,1,1,41700,"San Antonio-New Braunfels, TX"
+06,037,1,1,31080,"Los Angeles-Long Beach-Anaheim, CA"
+06,073,1,1,41740,"San Diego-Chula Vista-Carlsbad, CA"
+48,999,1,0,99999,"Fake Metro, TX"
+06,555,1,0,88888,"NoUrban Metro, CA"
