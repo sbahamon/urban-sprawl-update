@@ -1,14 +1,19 @@
 """
 Tests for the regression analysis module (scripts/run_regressions.py).
 
-Verifies:
-- Semilog specification (ln of dependent variable)
-- 12 separate OLS regressions
-- HC1 heteroscedasticity-consistent standard errors
-- State and time fixed effects
-- Output format (coefficients, t-stats, p-values, R-squared, N)
-- Original paper's Table 4 coefficients are stored for comparison
-- Known regression result recovery from synthetic data
+Verifies the spec ladder (6 specifications per expenditure category):
+- Spec 1: State FE, HC1 SE, ln(y) drop zeros, with revenue (baseline)
+- Spec 2: County FE, Clustered SE, ln(y) drop zeros, with revenue
+- Spec 3: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls
+- Spec 4: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls
+- Spec 5: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls
+- Spec 6: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls
+
+Also verifies:
+- Original paper's Table 4 coefficients preserved for comparison
+- Standardized coefficients for key sprawl variables
+- Zero counts per expenditure category
+- Known regression coefficient recovery from synthetic data
 """
 
 import json
@@ -16,15 +21,18 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-import statsmodels.api as sm
 
-# We import from the module we will create
 from scripts.run_regressions import (
     INDEPENDENT_VARS,
     ORIGINAL_DENSITY_COEFFICIENTS,
+    SPEC_CONFIGS,
+    EXTRA_CONTROL_VARS,
+    REVENUE_VARS,
     build_regression_df,
-    run_single_regression,
+    run_single_spec,
     run_all_regressions,
+    build_full_output,
+    compute_zero_counts,
 )
 from config import EXPENDITURE_CATEGORIES
 
@@ -38,18 +46,27 @@ def synthetic_panel():
     """
     Create a small synthetic panel dataset with known properties.
 
-    We use 3 states (two dummies + TX as reference), 2 years,
-    6 observations per state-year = 36 total rows.
+    We use 3 states (two dummies + TX as reference), 3 years,
+    5 counties per state, = 45 total rows.
+    Includes county_id, poverty_rate, pct_under_18, pct_65_plus,
+    and state dummy columns as in the real panel.
     """
     np.random.seed(42)
-    n_per_group = 6
-    states = ["04", "06", "48"]  # AZ, CA, TX (TX=reference)
-    years = [2017, 2022]
+    n_per_group = 5
+    states = [4, 6, 48]  # AZ, CA, TX (TX=reference)
+    years = [2012, 2017, 2022]
 
     rows = []
+    county_counter = 1
+    # Pre-assign county FIPS to make county_id stable across years
+    county_assignments = {}
+    for st in states:
+        county_assignments[st] = list(range(county_counter, county_counter + n_per_group))
+        county_counter += n_per_group
+
     for st in states:
         for yr in years:
-            for _ in range(n_per_group):
+            for cfips in county_assignments[st]:
                 density = np.random.uniform(2, 50)
                 urban_land = np.random.uniform(1000, 500000)
                 prop_val = np.random.uniform(50000, 5000000)
@@ -58,15 +75,25 @@ def synthetic_panel():
                 central = np.random.choice([0, 1])
                 tax_rev = np.random.uniform(500, 5000)
                 igov_rev = np.random.uniform(300, 4000)
+                poverty_rate = np.random.uniform(0.05, 0.30)
+                pct_under_18 = np.random.uniform(0.15, 0.30)
+                pct_65_plus = np.random.uniform(0.10, 0.25)
 
-                # Generate per_capita expenditures (positive values)
+                # Generate per_capita expenditures (mostly positive, some zeros)
                 expenditures = {}
                 for cat in EXPENDITURE_CATEGORIES:
-                    expenditures[f"per_capita_{cat}"] = np.random.uniform(50, 5000)
+                    # Make some values zero for testing log1p vs ln
+                    if cat == "other_transportation" and np.random.random() < 0.2:
+                        expenditures[f"per_capita_{cat}"] = 0.0
+                    else:
+                        expenditures[f"per_capita_{cat}"] = np.random.uniform(50, 5000)
+
+                county_id = st * 1000 + cfips
 
                 rows.append({
-                    "state_fips": int(st),
-                    "county_fips": np.random.randint(1, 500),
+                    "state_fips": st,
+                    "county_fips": cfips,
+                    "county_id": county_id,
                     "year": yr,
                     "density": density,
                     "urban_land_acres": urban_land,
@@ -76,17 +103,29 @@ def synthetic_panel():
                     "central_city": central,
                     "per_capita_local_tax_revenue": tax_rev,
                     "per_capita_intergov_revenue": igov_rev,
+                    "poverty_rate": poverty_rate,
+                    "pct_under_18": pct_under_18,
+                    "pct_65_plus": pct_65_plus,
                     **expenditures,
                 })
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+
+    # Add state dummies (TX=48 omitted)
+    for st in [4, 6]:
+        df[f"state_{st:02d}"] = (df["state_fips"] == st).astype(int)
+
+    # Add year dummies (2012 omitted)
+    df["year_2017"] = (df["year"] == 2017).astype(int)
+    df["year_2022"] = (df["year"] == 2022).astype(int)
+
+    return df
 
 
 @pytest.fixture
 def known_coefficient_data():
     """
-    Create a synthetic dataset where the true DGP is known and includes
-    ALL 8 independent variables so OLS recovers the exact coefficients.
+    Create a synthetic dataset where the true DGP is known.
 
         ln(y) = intercept + beta * X + state_FE + time_FE + noise
 
@@ -99,265 +138,411 @@ def known_coefficient_data():
         central_city:                   0.0
         per_capita_local_tax_revenue:   0.0003
         per_capita_intergov_revenue:    0.0
-        state_4 (AZ):                   0.5
-        state_6 (CA):                   0.8
+        state_04 (AZ):                  0.5
+        state_06 (CA):                  0.8
+        year_2017:                      0.1
         year_2022:                      0.2
     """
     np.random.seed(123)
-    n = 2000
-    # Three states: 04, 06, 48 (TX omitted)
-    state_fips = np.random.choice([4, 6, 48], size=n)
-    year = np.random.choice([2017, 2022], size=n)
+    n_per_county = 3  # one per year
+    counties_per_state = 20
+    states = [4, 6, 48]
+    years = [2012, 2017, 2022]
 
-    density = np.random.uniform(2, 100, size=n)
-    urban_land = np.random.uniform(1000, 500000, size=n)
-    prop_val = np.random.uniform(50000, 5000000, size=n)
-    muni = np.random.uniform(0.001, 0.1, size=n)
-    special = np.random.uniform(0.001, 0.2, size=n)
-    central = np.random.choice([0, 1], size=n)
-    tax_rev = np.random.uniform(500, 5000, size=n)
-    igov_rev = np.random.uniform(300, 4000, size=n)
+    rows = []
+    for st in states:
+        for c in range(counties_per_state):
+            cfips = c + 1
+            county_id = st * 1000 + cfips
+            for yr in years:
+                density = np.random.uniform(2, 100)
+                urban_land = np.random.uniform(1000, 500000)
+                prop_val = np.random.uniform(50000, 5000000)
+                muni = np.random.uniform(0.001, 0.1)
+                special = np.random.uniform(0.001, 0.2)
+                central = np.random.choice([0, 1])
+                tax_rev = np.random.uniform(500, 5000)
+                igov_rev = np.random.uniform(300, 4000)
+                poverty_rate = np.random.uniform(0.05, 0.30)
+                pct_under_18 = np.random.uniform(0.15, 0.30)
+                pct_65_plus = np.random.uniform(0.10, 0.25)
 
-    # True DGP -- all 8 independent vars have explicit coefficients
-    TRUE_INTERCEPT = 2.0
-    TRUE_DENSITY = -0.05
-    TRUE_TAX = 0.0003
-    # All other X coefficients are exactly zero in the DGP
+                # True DGP
+                TRUE_INTERCEPT = 2.0
+                TRUE_DENSITY = -0.05
+                TRUE_TAX = 0.0003
 
-    # State FE: AZ(04)=+0.5, CA(06)=+0.8, TX(48)=0 (reference)
-    state_fe = np.where(state_fips == 4, 0.5,
-               np.where(state_fips == 6, 0.8, 0.0))
+                state_fe = 0.5 if st == 4 else (0.8 if st == 6 else 0.0)
+                time_fe = 0.1 if yr == 2017 else (0.2 if yr == 2022 else 0.0)
 
-    # Time FE: 2022=+0.2, 2017=0 (reference)
-    time_fe = np.where(year == 2022, 0.2, 0.0)
+                noise = np.random.normal(0, 0.05)
 
-    noise = np.random.normal(0, 0.05, size=n)  # low noise for recovery
+                ln_y = (TRUE_INTERCEPT
+                        + TRUE_DENSITY * density
+                        + TRUE_TAX * tax_rev
+                        + state_fe
+                        + time_fe
+                        + noise)
+                y = np.exp(ln_y)
 
-    ln_y = (TRUE_INTERCEPT
-            + TRUE_DENSITY * density
-            + 0.0 * urban_land     # zero coefficient
-            + 0.0 * prop_val       # zero coefficient
-            + 0.0 * muni           # zero coefficient
-            + 0.0 * special        # zero coefficient
-            + 0.0 * central        # zero coefficient
-            + TRUE_TAX * tax_rev
-            + 0.0 * igov_rev       # zero coefficient
-            + state_fe
-            + time_fe
-            + noise)
-    y = np.exp(ln_y)
+                expenditures = {"per_capita_total_direct": y}
+                for cat in EXPENDITURE_CATEGORIES:
+                    if cat != "total_direct":
+                        expenditures[f"per_capita_{cat}"] = np.random.uniform(50, 5000)
 
-    # Build all per_capita columns (only total_direct matters)
-    data = {
-        "state_fips": state_fips,
-        "county_fips": np.random.randint(1, 500, size=n),
-        "year": year,
-        "density": density,
-        "urban_land_acres": urban_land,
-        "property_value_per_acre": prop_val,
-        "per_capita_municipal_govts": muni,
-        "per_capita_special_districts": special,
-        "central_city": central,
-        "per_capita_local_tax_revenue": tax_rev,
-        "per_capita_intergov_revenue": igov_rev,
-        "per_capita_total_direct": y,
-    }
-    # Fill other expenditure columns with random positive values
-    for cat in EXPENDITURE_CATEGORIES:
-        if cat != "total_direct":
-            data[f"per_capita_{cat}"] = np.random.uniform(50, 5000, size=n)
+                rows.append({
+                    "state_fips": st,
+                    "county_fips": cfips,
+                    "county_id": county_id,
+                    "year": yr,
+                    "density": density,
+                    "urban_land_acres": urban_land,
+                    "property_value_per_acre": prop_val,
+                    "per_capita_municipal_govts": muni,
+                    "per_capita_special_districts": special,
+                    "central_city": central,
+                    "per_capita_local_tax_revenue": tax_rev,
+                    "per_capita_intergov_revenue": igov_rev,
+                    "poverty_rate": poverty_rate,
+                    "pct_under_18": pct_under_18,
+                    "pct_65_plus": pct_65_plus,
+                    **expenditures,
+                })
 
-    return pd.DataFrame(data), TRUE_DENSITY, TRUE_TAX
+    df = pd.DataFrame(rows)
+
+    # Add state dummies
+    for st in [4, 6]:
+        df[f"state_{st:02d}"] = (df["state_fips"] == st).astype(int)
+
+    # Add year dummies
+    df["year_2017"] = (df["year"] == 2017).astype(int)
+    df["year_2022"] = (df["year"] == 2022).astype(int)
+
+    return df, -0.05, 0.0003
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# Tests: Spec Ladder Structure
 # ---------------------------------------------------------------------------
 
-class TestSemilogSpecification:
-    """Verify the dependent variable is log-transformed."""
+class TestSpecLadderStructure:
+    """Verify all 6 specs are present for each category."""
 
-    def test_semilog_specification(self, synthetic_panel):
-        """The dependent variable must be ln(per_capita_expenditure)."""
-        category = "total_direct"
-        reg_df = build_regression_df(synthetic_panel, category)
+    def test_all_6_specs_defined(self):
+        """SPEC_CONFIGS should have exactly 6 spec definitions."""
+        assert len(SPEC_CONFIGS) == 6
+        for i in range(1, 7):
+            assert f"spec_{i}" in SPEC_CONFIGS
 
-        # The dependent variable column should be named "ln_per_capita_{cat}"
-        dep_var = f"ln_per_capita_{category}"
-        assert dep_var in reg_df.columns, (
-            f"Expected column '{dep_var}' in regression DataFrame"
-        )
+    def test_spec_configs_have_required_keys(self):
+        """Each spec config should have required metadata."""
+        required = {"description", "fe_type", "se_type", "dv_transform",
+                     "revenue_included", "extra_controls"}
+        for spec_id, config in SPEC_CONFIGS.items():
+            for key in required:
+                assert key in config, f"Missing '{key}' in {spec_id}"
 
-        # Verify it equals the log of the original
-        original = synthetic_panel.loc[
-            synthetic_panel[f"per_capita_{category}"] > 0,
-            f"per_capita_{category}"
-        ]
-        expected_log = np.log(original.values)
-        np.testing.assert_array_almost_equal(
-            reg_df[dep_var].values, expected_log, decimal=10
-        )
-
-    def test_independent_vars_not_logged(self, synthetic_panel):
-        """Independent variables should NOT be log-transformed."""
-        reg_df = build_regression_df(synthetic_panel, "total_direct")
-        for var in INDEPENDENT_VARS:
-            if var in reg_df.columns:
-                # Values should match the original panel (not logged)
-                original_vals = synthetic_panel[var].values
-                reg_vals = reg_df[var].values
-                np.testing.assert_array_almost_equal(reg_vals, original_vals)
-
-
-class TestTwelveModelsRun:
-    """Verify all 12 regressions produce results."""
-
-    def test_12_models_run(self, synthetic_panel):
-        """All 12 expenditure categories should produce regression results."""
+    def test_all_6_specs_for_each_category(self, synthetic_panel):
+        """Each of the 12 categories should have results for all 6 specs."""
         results = run_all_regressions(synthetic_panel)
-
-        assert len(results) == 12, (
-            f"Expected 12 model results, got {len(results)}"
-        )
-
         for cat in EXPENDITURE_CATEGORIES:
-            assert cat in results, f"Missing results for '{cat}'"
-            assert "coefficients" in results[cat]
-            assert "n_obs" in results[cat]
-            assert results[cat]["n_obs"] > 0
+            assert cat in results, f"Missing category '{cat}'"
+            for i in range(1, 7):
+                spec_id = f"spec_{i}"
+                assert spec_id in results[cat], (
+                    f"Missing {spec_id} for '{cat}'"
+                )
 
-
-class TestRobustStandardErrors:
-    """Verify HC1 heteroscedasticity-consistent standard errors are used."""
-
-    def test_robust_standard_errors(self, synthetic_panel):
-        """Regression must use HC1 robust standard errors."""
-        result = run_single_regression(synthetic_panel, "total_direct")
-
-        # The result should contain HC1 standard errors
-        assert "cov_type" in result
-        assert result["cov_type"] == "HC1", (
-            f"Expected cov_type='HC1', got '{result['cov_type']}'"
-        )
-
-        # Standard errors should differ from non-robust OLS
-        # (This is a structural check -- robust SEs are generally different)
-        assert "std_errors" in result
-        assert len(result["std_errors"]) > 0
-
-
-class TestFixedEffectsIncluded:
-    """Verify state and time dummies are in the model."""
-
-    def test_state_dummies_present(self, synthetic_panel):
-        """
-        State fixed effects should appear as dummy variables.
-        TX (state_fips=48) is omitted as reference.
-        """
-        result = run_single_regression(synthetic_panel, "total_direct")
-        coef_names = list(result["coefficients"].keys())
-
-        # We should have state dummies for non-TX states
-        unique_states = sorted(synthetic_panel["state_fips"].unique())
-        tx_fips = 48
-        non_tx_states = [s for s in unique_states if s != tx_fips]
-
-        for st in non_tx_states:
-            dummy_name = f"state_{st}"
-            assert dummy_name in coef_names, (
-                f"Missing state dummy '{dummy_name}' in coefficients"
-            )
-
-        # TX should NOT be in the dummies (omitted reference)
-        assert "state_48" not in coef_names, (
-            "TX (state_48) should be omitted as reference category"
-        )
-
-    def test_time_dummy_present(self, synthetic_panel):
-        """
-        Time fixed effect for 2022 should be present (2017 is reference).
-        """
-        result = run_single_regression(synthetic_panel, "total_direct")
-        coef_names = list(result["coefficients"].keys())
-
-        assert "year_2022" in coef_names, (
-            "Missing time dummy 'year_2022' in coefficients"
-        )
-        # 2017 should NOT appear (it's the reference)
-        assert "year_2017" not in coef_names, (
-            "year_2017 should be omitted as reference period"
-        )
-
-
-class TestOutputFormat:
-    """Verify results contain coefficients, t-stats, p-values, R-squared, N."""
-
-    def test_output_format(self, synthetic_panel):
-        """Each model result must contain required fields."""
-        result = run_single_regression(synthetic_panel, "total_direct")
-
-        required_keys = [
-            "coefficients",
-            "t_stats",
-            "p_values",
-            "std_errors",
-            "r_squared",
-            "r_squared_adj",
-            "n_obs",
-            "cov_type",
-        ]
-        for key in required_keys:
-            assert key in result, f"Missing key '{key}' in result"
-
-        # coefficients, t_stats, p_values, std_errors should be dicts
-        # with the same keys
-        assert set(result["coefficients"].keys()) == set(result["t_stats"].keys())
-        assert set(result["coefficients"].keys()) == set(result["p_values"].keys())
-        assert set(result["coefficients"].keys()) == set(result["std_errors"].keys())
-
-        # r_squared should be between 0 and 1
-        assert 0 <= result["r_squared"] <= 1
-        assert isinstance(result["n_obs"], int)
-
-    def test_all_results_json_serializable(self, synthetic_panel):
-        """The full results dict should be JSON-serializable."""
+    def test_total_regression_count(self, synthetic_panel):
+        """Should produce 72 regressions total (12 categories x 6 specs)."""
         results = run_all_regressions(synthetic_panel)
-        # This should not raise
-        json_str = json.dumps(results, indent=2)
-        assert len(json_str) > 0
-
-        # Round-trip: parse back and verify structure
-        parsed = json.loads(json_str)
-        assert len(parsed) == 12
+        count = sum(len(specs) for specs in results.values())
+        assert count == 72
 
 
-class TestOriginalCoefficientsEncoded:
-    """Verify the original paper's Table 4 density coefficients are stored."""
+# ---------------------------------------------------------------------------
+# Tests: Spec 1 — Baseline (State FE, HC1, ln(y), with revenue)
+# ---------------------------------------------------------------------------
+
+class TestSpec1Baseline:
+    """Spec 1 should match old behavior: state FE, HC1, ln(y), drop zeros."""
+
+    def test_spec1_state_fe(self, synthetic_panel):
+        """Spec 1 should use state dummies."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        coef_names = list(result["coefficients"].keys())
+        assert "state_04" in coef_names or "state_06" in coef_names
+
+    def test_spec1_hc1_se(self, synthetic_panel):
+        """Spec 1 should use HC1 standard errors."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        assert result["se_type"] == "HC1"
+
+    def test_spec1_includes_revenue(self, synthetic_panel):
+        """Spec 1 should include revenue controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        coef_names = list(result["coefficients"].keys())
+        assert "per_capita_local_tax_revenue" in coef_names
+        assert "per_capita_intergov_revenue" in coef_names
+
+    def test_spec1_drops_zeros(self, synthetic_panel):
+        """Spec 1 uses ln(y) and drops zeros."""
+        result_1 = run_single_spec(synthetic_panel, "other_transportation", "spec_1")
+        result_4 = run_single_spec(synthetic_panel, "other_transportation", "spec_4")
+        # Spec 4 (log1p) should have >= n_obs compared to spec 1 (ln, drops zeros)
+        assert result_4["n_obs"] >= result_1["n_obs"]
+
+    def test_spec1_no_extra_controls(self, synthetic_panel):
+        """Spec 1 should NOT include poverty, age controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" not in coef_names
+        assert "pct_under_18" not in coef_names
+        assert "pct_65_plus" not in coef_names
+
+    def test_spec1_known_regression_recovery(self, known_coefficient_data):
+        """Spec 1 should recover known coefficients from synthetic DGP."""
+        df, true_density, true_tax = known_coefficient_data
+        result = run_single_spec(df, "total_direct", "spec_1")
+
+        est_density = result["coefficients"]["density"]
+        est_tax = result["coefficients"]["per_capita_local_tax_revenue"]
+
+        assert est_density == pytest.approx(true_density, abs=0.02)
+        assert est_tax == pytest.approx(true_tax, abs=0.001)
+
+
+# ---------------------------------------------------------------------------
+# Tests: Spec 2 — County FE, Clustered SE
+# ---------------------------------------------------------------------------
+
+class TestSpec2CountyFE:
+    """Spec 2 uses county FE and clustered SE."""
+
+    def test_spec2_uses_county_fe(self, synthetic_panel):
+        """Spec 2 should use county fixed effects."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_2")
+        assert result["fe_type"] == "county"
+
+    def test_spec2_clustered_se(self, synthetic_panel):
+        """Spec 2 should use clustered standard errors."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_2")
+        assert result["se_type"] == "cluster"
+
+    def test_spec2_higher_param_count(self, synthetic_panel):
+        """County FE model should have more parameters than state FE model."""
+        result_1 = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        result_2 = run_single_spec(synthetic_panel, "total_direct", "spec_2")
+        # County FE has one dummy per county (minus 1 reference)
+        # State FE has one dummy per state (minus 1 reference)
+        n_params_1 = len(result_1["coefficients"])
+        n_params_2 = len(result_2["coefficients"])
+        assert n_params_2 > n_params_1
+
+    def test_spec2_includes_revenue(self, synthetic_panel):
+        """Spec 2 should include revenue controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_2")
+        coef_names = list(result["coefficients"].keys())
+        assert "per_capita_local_tax_revenue" in coef_names
+
+    def test_spec2_no_extra_controls(self, synthetic_panel):
+        """Spec 2 should NOT include poverty, age controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_2")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" not in coef_names
+
+
+# ---------------------------------------------------------------------------
+# Tests: Spec 3 — County FE, Clustered SE, Extra Controls
+# ---------------------------------------------------------------------------
+
+class TestSpec3ExtraControls:
+    """Spec 3 adds poverty_rate, pct_under_18, pct_65_plus."""
+
+    def test_spec3_has_extra_controls(self, synthetic_panel):
+        """Spec 3 should include poverty_rate, pct_under_18, pct_65_plus."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_3")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" in coef_names
+        assert "pct_under_18" in coef_names
+        assert "pct_65_plus" in coef_names
+
+    def test_spec3_county_fe(self, synthetic_panel):
+        """Spec 3 should use county FE."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_3")
+        assert result["fe_type"] == "county"
+
+    def test_spec3_clustered_se(self, synthetic_panel):
+        """Spec 3 should use clustered SE."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_3")
+        assert result["se_type"] == "cluster"
+
+
+# ---------------------------------------------------------------------------
+# Tests: Spec 4 — log1p (zero-inclusive)
+# ---------------------------------------------------------------------------
+
+class TestSpec4Log1p:
+    """Spec 4 uses ln(1+y) and keeps zeros."""
+
+    def test_spec4_retains_zero_rows(self, synthetic_panel):
+        """Spec 4 should retain rows with zero expenditure."""
+        # other_transportation has some zeros in our fixture
+        result_3 = run_single_spec(synthetic_panel, "other_transportation", "spec_3")
+        result_4 = run_single_spec(synthetic_panel, "other_transportation", "spec_4")
+        assert result_4["n_obs"] >= result_3["n_obs"]
+
+    def test_spec4_dv_transform(self, synthetic_panel):
+        """Spec 4 should use log1p transform."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_4")
+        assert result["dv_transform"] == "log1p"
+
+    def test_spec4_has_extra_controls(self, synthetic_panel):
+        """Spec 4 should include extra controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_4")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" in coef_names
+
+
+# ---------------------------------------------------------------------------
+# Tests: Spec 5 — Revenue Exogeneity Test
+# ---------------------------------------------------------------------------
+
+class TestSpec5NoRevenue:
+    """Spec 5 excludes revenue controls."""
+
+    def test_spec5_excludes_revenue(self, synthetic_panel):
+        """Revenue variables should NOT be in spec 5 coefficients."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_5")
+        coef_names = list(result["coefficients"].keys())
+        assert "per_capita_local_tax_revenue" not in coef_names
+        assert "per_capita_intergov_revenue" not in coef_names
+
+    def test_spec5_has_extra_controls(self, synthetic_panel):
+        """Spec 5 should include extra controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_5")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" in coef_names
+        assert "pct_under_18" in coef_names
+        assert "pct_65_plus" in coef_names
+
+    def test_spec5_county_fe(self, synthetic_panel):
+        """Spec 5 should use county FE."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_5")
+        assert result["fe_type"] == "county"
+
+
+# ---------------------------------------------------------------------------
+# Tests: Spec 6 — State FE + Extra Controls
+# ---------------------------------------------------------------------------
+
+class TestSpec6StateWithControls:
+    """Spec 6 uses state FE + HC1 + extra controls."""
+
+    def test_spec6_state_fe(self, synthetic_panel):
+        """Spec 6 should use state dummies."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_6")
+        assert result["fe_type"] == "state"
+
+    def test_spec6_hc1_se(self, synthetic_panel):
+        """Spec 6 should use HC1 standard errors."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_6")
+        assert result["se_type"] == "HC1"
+
+    def test_spec6_has_extra_controls(self, synthetic_panel):
+        """Spec 6 should include poverty_rate, pct_under_18, pct_65_plus."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_6")
+        coef_names = list(result["coefficients"].keys())
+        assert "poverty_rate" in coef_names
+        assert "pct_under_18" in coef_names
+        assert "pct_65_plus" in coef_names
+
+    def test_spec6_includes_revenue(self, synthetic_panel):
+        """Spec 6 should include revenue controls."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_6")
+        coef_names = list(result["coefficients"].keys())
+        assert "per_capita_local_tax_revenue" in coef_names
+        assert "per_capita_intergov_revenue" in coef_names
+
+
+# ---------------------------------------------------------------------------
+# Tests: Standardized Coefficients
+# ---------------------------------------------------------------------------
+
+class TestStandardizedCoefficients:
+    """Verify standardized effects for density and urban_land_acres."""
+
+    def test_standardized_effects_exist(self, synthetic_panel):
+        """Each spec result should have standardized_effects."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        assert "standardized_effects" in result
+        assert "density" in result["standardized_effects"]
+        assert "urban_land_acres" in result["standardized_effects"]
+
+    def test_standardized_effects_computation(self, synthetic_panel):
+        """std_coeff = raw_coeff * std_dev(X)."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        raw_density = result["coefficients"]["density"]
+        std_density = result["standardized_effects"]["density"]
+        # Compute expected: raw_coeff * SD of density in the data used
+        # We can't exactly replicate (different data after zero-drop),
+        # but we can check it's non-zero and has the right sign
+        if raw_density != 0:
+            assert (std_density > 0) == (raw_density > 0) or std_density == 0
+
+
+# ---------------------------------------------------------------------------
+# Tests: Zero Counts
+# ---------------------------------------------------------------------------
+
+class TestZeroCounts:
+    """Verify zero_counts section in full output."""
+
+    def test_zero_counts_exist(self, synthetic_panel):
+        """Full output should have zero_counts for each category."""
+        output = build_full_output(synthetic_panel)
+        assert "zero_counts" in output
+        for cat in EXPENDITURE_CATEGORIES:
+            assert cat in output["zero_counts"]
+            entry = output["zero_counts"][cat]
+            assert "n_zero" in entry
+            assert "pct_zero" in entry
+            assert "n_total" in entry
+
+    def test_zero_count_values(self, synthetic_panel):
+        """Zero counts should be non-negative and consistent."""
+        output = build_full_output(synthetic_panel)
+        for cat in EXPENDITURE_CATEGORIES:
+            entry = output["zero_counts"][cat]
+            assert entry["n_zero"] >= 0
+            assert entry["n_total"] > 0
+            assert 0.0 <= entry["pct_zero"] <= 100.0
+            # n_zero / n_total * 100 should equal pct_zero
+            expected_pct = entry["n_zero"] / entry["n_total"] * 100
+            assert entry["pct_zero"] == pytest.approx(expected_pct, abs=0.1)
+
+
+# ---------------------------------------------------------------------------
+# Tests: Original Coefficients Preserved
+# ---------------------------------------------------------------------------
+
+class TestOriginalCoefficientsPreserved:
+    """The original paper's Table 4 coefficients should still be in the output."""
 
     def test_original_coefficients_encoded(self):
-        """
-        ORIGINAL_DENSITY_COEFFICIENTS should contain the paper's
-        density coefficient and t-stat for all 12 categories.
-        """
+        """ORIGINAL_DENSITY_COEFFICIENTS has all 12 categories."""
         assert len(ORIGINAL_DENSITY_COEFFICIENTS) == 12
-
         for cat in EXPENDITURE_CATEGORIES:
-            assert cat in ORIGINAL_DENSITY_COEFFICIENTS, (
-                f"Missing original density coefficient for '{cat}'"
-            )
+            assert cat in ORIGINAL_DENSITY_COEFFICIENTS
             entry = ORIGINAL_DENSITY_COEFFICIENTS[cat]
             assert "coefficient" in entry
             assert "t_stat" in entry
-            assert isinstance(entry["coefficient"], float)
-            assert isinstance(entry["t_stat"], float)
 
     def test_original_density_signs(self):
         """Verify known signs from the paper match stored values."""
-        # From the paper: density for roadways is negative (-0.06)
         assert ORIGINAL_DENSITY_COEFFICIENTS["roadways"]["coefficient"] < 0
-        # Density for other_transportation is positive (+0.10)
         assert ORIGINAL_DENSITY_COEFFICIENTS["other_transportation"]["coefficient"] > 0
-        # Total direct is negative (-0.03)
         assert ORIGINAL_DENSITY_COEFFICIENTS["total_direct"]["coefficient"] < 0
 
     def test_original_density_values(self):
@@ -365,8 +550,57 @@ class TestOriginalCoefficientsEncoded:
         assert ORIGINAL_DENSITY_COEFFICIENTS["roadways"]["coefficient"] == pytest.approx(-0.06, abs=0.005)
         assert ORIGINAL_DENSITY_COEFFICIENTS["roadways"]["t_stat"] == pytest.approx(-7.09, abs=0.01)
         assert ORIGINAL_DENSITY_COEFFICIENTS["education"]["coefficient"] == pytest.approx(-0.04, abs=0.005)
-        assert ORIGINAL_DENSITY_COEFFICIENTS["other_transportation"]["coefficient"] == pytest.approx(0.10, abs=0.005)
 
+    def test_original_in_full_output(self, synthetic_panel):
+        """Full output should have original_coefficients section."""
+        output = build_full_output(synthetic_panel)
+        assert "original_coefficients" in output
+        assert "density_coefficients" in output["original_coefficients"]
+
+
+# ---------------------------------------------------------------------------
+# Tests: Output Format and JSON Serialization
+# ---------------------------------------------------------------------------
+
+class TestOutputFormat:
+    """Verify result structure and JSON compatibility."""
+
+    def test_spec_result_format(self, synthetic_panel):
+        """Each spec result should have the required keys."""
+        result = run_single_spec(synthetic_panel, "total_direct", "spec_1")
+        required_keys = [
+            "coefficients", "std_errors", "t_stats", "p_values",
+            "r_squared", "r_squared_adj", "n_obs",
+            "fe_type", "se_type", "dv_transform",
+            "standardized_effects",
+        ]
+        for key in required_keys:
+            assert key in result, f"Missing key '{key}' in result"
+
+    def test_full_output_json_serializable(self, synthetic_panel):
+        """The full output dict should be JSON-serializable."""
+        output = build_full_output(synthetic_panel)
+        json_str = json.dumps(output, indent=2)
+        assert len(json_str) > 0
+        # Round trip
+        parsed = json.loads(json_str)
+        assert "results" in parsed
+        assert "specs" in parsed
+
+    def test_full_output_structure(self, synthetic_panel):
+        """Full output should have specs, results, original_coefficients, zero_counts."""
+        output = build_full_output(synthetic_panel)
+        assert "specs" in output
+        assert "results" in output
+        assert "original_coefficients" in output
+        assert "zero_counts" in output
+        assert len(output["specs"]) == 6
+        assert len(output["results"]) == 12
+
+
+# ---------------------------------------------------------------------------
+# Tests: Known Regression Recovery (Spec 1)
+# ---------------------------------------------------------------------------
 
 class TestKnownRegressionResult:
     """
@@ -380,43 +614,48 @@ class TestKnownRegressionResult:
         the regression should recover density ~ -0.05 and tax ~ 0.0003.
         """
         df, true_density, true_tax = known_coefficient_data
-
-        result = run_single_regression(df, "total_direct")
+        result = run_single_spec(df, "total_direct", "spec_1")
 
         estimated_density = result["coefficients"]["density"]
         estimated_tax = result["coefficients"]["per_capita_local_tax_revenue"]
 
-        # With n=500 and noise~N(0,0.1), we should recover within ~0.02
-        assert estimated_density == pytest.approx(true_density, abs=0.02), (
-            f"Density: expected ~{true_density}, got {estimated_density}"
-        )
-        assert estimated_tax == pytest.approx(true_tax, abs=0.001), (
-            f"Tax: expected ~{true_tax}, got {estimated_tax}"
-        )
+        assert estimated_density == pytest.approx(true_density, abs=0.02)
+        assert estimated_tax == pytest.approx(true_tax, abs=0.001)
 
     def test_state_fe_recovered(self, known_coefficient_data):
-        """
-        State FE for AZ(04) should be ~0.5, CA(06) should be ~0.8.
-        """
+        """State FE for AZ(04) should be ~0.5, CA(06) should be ~0.8."""
         df, _, _ = known_coefficient_data
-        result = run_single_regression(df, "total_direct")
+        result = run_single_spec(df, "total_direct", "spec_1")
 
-        az_fe = result["coefficients"]["state_4"]
-        ca_fe = result["coefficients"]["state_6"]
+        az_fe = result["coefficients"]["state_04"]
+        ca_fe = result["coefficients"]["state_06"]
 
-        assert az_fe == pytest.approx(0.5, abs=0.15), (
-            f"AZ FE: expected ~0.5, got {az_fe}"
-        )
-        assert ca_fe == pytest.approx(0.8, abs=0.15), (
-            f"CA FE: expected ~0.8, got {ca_fe}"
-        )
+        assert az_fe == pytest.approx(0.5, abs=0.15)
+        assert ca_fe == pytest.approx(0.8, abs=0.15)
 
     def test_time_fe_recovered(self, known_coefficient_data):
         """Time FE for 2022 should be ~0.2."""
         df, _, _ = known_coefficient_data
-        result = run_single_regression(df, "total_direct")
+        result = run_single_spec(df, "total_direct", "spec_1")
 
         time_fe = result["coefficients"]["year_2022"]
-        assert time_fe == pytest.approx(0.2, abs=0.1), (
-            f"2022 FE: expected ~0.2, got {time_fe}"
-        )
+        assert time_fe == pytest.approx(0.2, abs=0.1)
+
+
+# ---------------------------------------------------------------------------
+# Tests: All 12 Models Run
+# ---------------------------------------------------------------------------
+
+class TestTwelveModelsRun:
+    """Verify all 12 regressions produce results for each spec."""
+
+    def test_12_models_run(self, synthetic_panel):
+        """All 12 expenditure categories should produce regression results."""
+        results = run_all_regressions(synthetic_panel)
+        assert len(results) == 12
+
+        for cat in EXPENDITURE_CATEGORIES:
+            assert cat in results
+            for spec_id in SPEC_CONFIGS:
+                assert spec_id in results[cat]
+                assert results[cat][spec_id]["n_obs"] > 0

@@ -2,7 +2,7 @@
 fetch_gov_finance.py - Fetch and parse Census of Governments finance data.
 
 Downloads the Individual Unit Finance files from the Census Bureau for the
-Census of Governments years (2017, 2022), parses the fixed-width text format,
+Census of Governments years (2012, 2017, 2022), parses the fixed-width text format,
 maps item codes to the 12 expenditure categories and 2 revenue categories,
 aggregates across all government units within each county, and filters to
 the 14 analysis states.
@@ -39,84 +39,76 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import config
 
 
-def parse_finance_file(filepath: Path | str) -> pd.DataFrame:
+def _detect_gov_id_length(lines: list[str]) -> int:
     """
-    Parse a Census of Governments Individual Unit Finance fixed-width file.
+    Detect the government ID length from the first non-empty line.
+
+    The 2012 COG file uses 14-character government IDs (34-char lines),
+    while 2017/2022 use 12-character government IDs (32-char lines).
 
     Parameters
     ----------
-    filepath : Path or str
-        Path to the fixed-width text file.
+    lines : list[str]
+        Lines from the fixed-width file (already stripped of newlines).
 
     Returns
     -------
-    pd.DataFrame
-        DataFrame with columns: gov_id, item_code, amount, year, flag.
+    int
+        Government ID length (12 or 14).
     """
-    filepath = Path(filepath)
-
-    records = []
-    with open(filepath, "r") as f:
-        for line in f:
-            line = line.rstrip("\n\r")
-            if len(line) < 32:
-                continue
-
-            gov_id = line[0:12]
-            item_code = line[12:15]
-            amount_str = line[15:27].strip()
-            year_str = line[27:31]
-            flag = line[31] if len(line) > 31 else ""
-
-            try:
-                amount = int(amount_str)
-            except (ValueError, IndexError):
-                continue
-
-            try:
-                year = int(year_str)
-            except (ValueError, IndexError):
-                continue
-
-            records.append({
-                "gov_id": gov_id,
-                "item_code": item_code,
-                "amount": amount,
-                "year": year,
-                "flag": flag,
-            })
-
-    df = pd.DataFrame(records)
-    return df
-
-
-def parse_finance_bytes(data: bytes) -> pd.DataFrame:
-    """
-    Parse finance data from bytes (e.g., from an extracted zip file).
-
-    Parameters
-    ----------
-    data : bytes
-        The raw bytes of the fixed-width text file.
-
-    Returns
-    -------
-    pd.DataFrame
-        DataFrame with columns: gov_id, item_code, amount, year, flag.
-    """
-    records = []
-    text = data.decode("utf-8", errors="replace")
-
-    for line in text.splitlines():
+    for line in lines:
         line = line.rstrip()
-        if len(line) < 32:
+        if len(line) >= 34:
+            return 14
+        elif len(line) >= 32:
+            return 12
+    return 12  # default
+
+
+def _parse_lines(lines: list[str]) -> list[dict]:
+    """
+    Parse fixed-width finance lines into a list of record dicts.
+
+    Handles both the 2012 format (14-char gov_id, 34-char lines) and
+    the 2017/2022 format (12-char gov_id, 32-char lines). The format
+    is auto-detected from the first line.
+
+    In both formats, the state FIPS (positions 0-2) and county FIPS
+    (positions 3-6) are at the same offsets within the government ID.
+    The 2012 format simply has a longer unit ID suffix (8 chars vs 6).
+
+    Parameters
+    ----------
+    lines : list[str]
+        Lines from the fixed-width file.
+
+    Returns
+    -------
+    list[dict]
+        List of dicts with keys: gov_id, item_code, amount, year, flag.
+    """
+    gov_id_len = _detect_gov_id_length(lines)
+    min_line_len = gov_id_len + 3 + 12 + 4 + 1  # gov_id + item + amount + year + flag
+
+    records = []
+    for line in lines:
+        line = line.rstrip()
+        if len(line) < min_line_len:
             continue
 
-        gov_id = line[0:12]
-        item_code = line[12:15]
-        amount_str = line[15:27].strip()
-        year_str = line[27:31]
-        flag = line[31] if len(line) > 31 else ""
+        gov_id_raw = line[0:gov_id_len]
+        item_code = line[gov_id_len:gov_id_len + 3]
+        amount_str = line[gov_id_len + 3:gov_id_len + 15].strip()
+        year_str = line[gov_id_len + 15:gov_id_len + 19]
+        flag = line[gov_id_len + 19] if len(line) > gov_id_len + 19 else ""
+
+        # Normalize gov_id to 12 characters for downstream compatibility.
+        # Both formats share the same first 6 chars (state + type + county).
+        # We keep state(2) + type(1) + county(3) + unit(6, truncated or padded).
+        if gov_id_len == 14:
+            gov_id = gov_id_raw[0:6] + gov_id_raw[6:12]
+        else:
+            gov_id = gov_id_raw
 
         try:
             amount = int(amount_str)
@@ -136,6 +128,58 @@ def parse_finance_bytes(data: bytes) -> pd.DataFrame:
             "flag": flag,
         })
 
+    return records
+
+
+def parse_finance_file(filepath: Path | str) -> pd.DataFrame:
+    """
+    Parse a Census of Governments Individual Unit Finance fixed-width file.
+
+    Handles both the 2012 format (14-char gov IDs, 34-char lines) and the
+    2017/2022 format (12-char gov IDs, 32-char lines). The format is
+    auto-detected from line length.
+
+    Parameters
+    ----------
+    filepath : Path or str
+        Path to the fixed-width text file.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with columns: gov_id, item_code, amount, year, flag.
+    """
+    filepath = Path(filepath)
+
+    with open(filepath, "r") as f:
+        lines = [line.rstrip("\n\r") for line in f]
+
+    records = _parse_lines(lines)
+    df = pd.DataFrame(records)
+    return df
+
+
+def parse_finance_bytes(data: bytes) -> pd.DataFrame:
+    """
+    Parse finance data from bytes (e.g., from an extracted zip file).
+
+    Handles both the 2012 format (14-char gov IDs, 34-char lines) and the
+    2017/2022 format (12-char gov IDs, 32-char lines). The format is
+    auto-detected from line length.
+
+    Parameters
+    ----------
+    data : bytes
+        The raw bytes of the fixed-width text file.
+
+    Returns
+    -------
+    pd.DataFrame
+        DataFrame with columns: gov_id, item_code, amount, year, flag.
+    """
+    text = data.decode("utf-8", errors="replace")
+    lines = text.splitlines()
+    records = _parse_lines(lines)
     df = pd.DataFrame(records)
     return df
 
@@ -144,9 +188,14 @@ def extract_state_county_from_gov_id(gov_id: str) -> tuple[str, str]:
     """
     Extract state FIPS and county FIPS from a 12-character government ID.
 
-    Government ID format:
+    Government ID format (2017/2022):
         SS T CCC UUUUUU
         State(2) Type(1) County(3) UnitID(6)
+
+    In 2017/2022 files, the state and county codes ARE FIPS codes.
+    In 2012 files, they are Census-internal sequential codes and must
+    be mapped to FIPS via the GID crosswalk file (see
+    parse_gid_crosswalk and extract_state_county_via_crosswalk).
 
     Parameters
     ----------
@@ -161,6 +210,85 @@ def extract_state_county_from_gov_id(gov_id: str) -> tuple[str, str]:
     state_fips = gov_id[0:2]
     county_fips = gov_id[3:6]
     return state_fips, county_fips
+
+
+def parse_gid_crosswalk(data: bytes) -> dict[str, tuple[str, str]]:
+    """
+    Parse the Government ID crosswalk file (Fin_GID_YYYY.txt) to build a
+    mapping from Census-internal government IDs to FIPS state+county codes.
+
+    The 2012 COG file uses Census-internal sequential state and county codes
+    (alphabetical order) instead of FIPS codes. This crosswalk file maps
+    between the two systems.
+
+    The crosswalk file is fixed-width with 153-char lines:
+        Positions  0-13:  14-char Census internal government ID
+        Positions 14-83:  Government unit name
+        Positions 84-112: County name (for sub-state entities)
+        Positions 113-117: FIPS state+county code (5 chars: SS+CCC)
+
+    Parameters
+    ----------
+    data : bytes
+        Raw bytes of the GID crosswalk file.
+
+    Returns
+    -------
+    dict[str, tuple[str, str]]
+        Mapping from 6-char Census ID prefix (state+type+county) to
+        (fips_state, fips_county) tuple.
+    """
+    text = data.decode("utf-8", errors="replace")
+    mapping = {}
+
+    for line in text.splitlines():
+        if len(line) < 118:
+            continue
+
+        census_id = line[0:14]
+        fips_code = line[113:118].strip()
+
+        if len(fips_code) < 2:
+            continue
+
+        fips_state = fips_code[0:2]
+        fips_county = fips_code[2:5] if len(fips_code) >= 5 else "000"
+
+        # Use the first 6 chars of the Census ID as the key
+        # (state + type + county), which is sufficient to identify
+        # the county for aggregation purposes
+        prefix = census_id[0:6]
+        mapping[prefix] = (fips_state, fips_county)
+
+    return mapping
+
+
+def extract_state_county_via_crosswalk(
+    gov_id: str,
+    crosswalk: dict[str, tuple[str, str]],
+) -> tuple[str, str]:
+    """
+    Extract FIPS state and county codes from a government ID using a
+    crosswalk mapping. Falls back to direct extraction if the crosswalk
+    does not contain the ID prefix.
+
+    Parameters
+    ----------
+    gov_id : str
+        12-character (normalized) government identification code.
+    crosswalk : dict
+        Mapping from 6-char Census ID prefix to (fips_state, fips_county).
+
+    Returns
+    -------
+    tuple[str, str]
+        (fips_state, fips_county) as zero-padded strings.
+    """
+    prefix = gov_id[0:6]
+    if prefix in crosswalk:
+        return crosswalk[prefix]
+    # Fallback to direct extraction (works for 2017/2022)
+    return extract_state_county_from_gov_id(gov_id)
 
 
 def map_item_codes_to_categories() -> dict[str, str]:
@@ -194,6 +322,7 @@ def aggregate_to_county(
     df: pd.DataFrame,
     year: int,
     filter_states: bool = True,
+    crosswalk: dict[str, tuple[str, str]] | None = None,
 ) -> pd.DataFrame:
     """
     Aggregate individual government unit finance data to the county level.
@@ -214,6 +343,10 @@ def aggregate_to_county(
         The year to assign to all output rows.
     filter_states : bool
         If True (default), filter to the 14 states in config.STATES.
+    crosswalk : dict, optional
+        GID crosswalk mapping for translating Census-internal IDs to FIPS.
+        Required for 2012 data; not needed for 2017/2022 where gov IDs
+        already contain FIPS codes.
 
     Returns
     -------
@@ -231,7 +364,12 @@ def aggregate_to_county(
 
     # Extract state and county FIPS
     df = df.copy()
-    state_county = df["gov_id"].apply(extract_state_county_from_gov_id)
+    if crosswalk is not None:
+        state_county = df["gov_id"].apply(
+            lambda gid: extract_state_county_via_crosswalk(gid, crosswalk)
+        )
+    else:
+        state_county = df["gov_id"].apply(extract_state_county_from_gov_id)
     df["state_fips"] = state_county.apply(lambda x: x[0])
     df["county_fips"] = state_county.apply(lambda x: x[1])
 
@@ -302,20 +440,27 @@ def aggregate_to_county(
     return result_df
 
 
-def download_and_parse(year: int) -> pd.DataFrame:
+def download_and_parse(
+    year: int,
+) -> tuple[pd.DataFrame, dict[str, tuple[str, str]] | None]:
     """
     Download the Individual Unit Finance file for a given Census of
     Governments year, extract it from the zip archive, and parse it.
 
+    For 2012 data, also extracts and parses the GID crosswalk file
+    (Fin_GID_2012.txt) which maps Census-internal sequential IDs to
+    FIPS state+county codes.
+
     Parameters
     ----------
     year : int
-        Census of Governments year (e.g. 2017 or 2022).
+        Census of Governments year (e.g. 2012, 2017, or 2022).
 
     Returns
     -------
-    pd.DataFrame
-        Parsed finance data with columns: gov_id, item_code, amount, year, flag.
+    tuple[pd.DataFrame, dict | None]
+        - Parsed finance data with columns: gov_id, item_code, amount, year, flag.
+        - GID crosswalk dict (for 2012) or None (for 2017/2022).
     """
     url = config.COG_FINANCE_URLS.get(year)
     if url is None:
@@ -331,6 +476,8 @@ def download_and_parse(year: int) -> pd.DataFrame:
 
     # Extract from zip
     data_filename = config.COG_FINANCE_DATA_FILES.get(year)
+    crosswalk = None
+
     with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
         # List files in the archive
         names = zf.namelist()
@@ -355,11 +502,26 @@ def download_and_parse(year: int) -> pd.DataFrame:
         print(f"  Extracting: {target}")
         data = zf.read(target)
 
+        # For 2012, extract the GID crosswalk file to map Census IDs to FIPS
+        if year == 2012:
+            gid_target = None
+            for name in names:
+                if "Fin_GID" in name and name.endswith(".txt"):
+                    gid_target = name
+                    break
+            if gid_target:
+                print(f"  Extracting GID crosswalk: {gid_target}")
+                gid_data = zf.read(gid_target)
+                crosswalk = parse_gid_crosswalk(gid_data)
+                print(f"  GID crosswalk: {len(crosswalk)} entries")
+            else:
+                print("  WARNING: No GID crosswalk file found for 2012.")
+
     print(f"  Parsing {len(data) / 1e6:.1f} MB of data...")
     df = parse_finance_bytes(data)
     print(f"  Parsed {len(df):,} records")
 
-    return df
+    return df, crosswalk
 
 
 def fetch_gov_finance(
@@ -386,8 +548,10 @@ def fetch_gov_finance(
 
     for year in years:
         try:
-            raw_df = download_and_parse(year)
-            county_df = aggregate_to_county(raw_df, year=year)
+            raw_df, crosswalk = download_and_parse(year)
+            county_df = aggregate_to_county(
+                raw_df, year=year, crosswalk=crosswalk,
+            )
             all_frames.append(county_df)
             print(f"  {year}: {len(county_df):,} counties")
         except Exception as e:

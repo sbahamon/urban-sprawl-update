@@ -96,7 +96,25 @@ ACS_VARIABLES: dict[str, str] = {
     "agg_property_value":    "B25082_001E",  # Aggregate value of owner-occupied housing
     "median_hh_income":      "B19013_001E",  # Median household income
     "housing_units":         "B25001_001E",  # Total housing units
+    "poverty_universe":      "B17001_001E",  # Poverty status universe (total)
+    "poverty_count":         "B17001_002E",  # Income below poverty level
+    "pop_under_18":          "B09001_001E",  # Population under 18 years
 }
+
+# Male 65+ age cells (B01001_020E through B01001_025E)
+ACS_MALE_65_PLUS: list[str] = [
+    "B01001_020E", "B01001_021E", "B01001_022E",
+    "B01001_023E", "B01001_024E", "B01001_025E",
+]
+
+# Female 65+ age cells (B01001_044E through B01001_049E)
+ACS_FEMALE_65_PLUS: list[str] = [
+    "B01001_044E", "B01001_045E", "B01001_046E",
+    "B01001_047E", "B01001_048E", "B01001_049E",
+]
+
+# All 12 cells that sum to population 65+
+ACS_65_PLUS_CELLS: list[str] = ACS_MALE_65_PLUS + ACS_FEMALE_65_PLUS
 
 # ---------------------------------------------------------------------------
 # The 12 expenditure categories (dependent variables in the regressions)
@@ -117,10 +135,23 @@ EXPENDITURE_CATEGORIES: list[str] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Census of Governments years and ACS years used in analysis
+# Panel years — the 3 Census of Governments / ACS waves in our analysis
 # ---------------------------------------------------------------------------
-COG_YEARS: list[int] = [2017, 2022]
-ACS_YEARS: list[int] = [2017, 2022]
+YEARS: list[int] = [2012, 2017, 2022]
+
+COG_YEARS: list[int] = [2012, 2017, 2022]
+ACS_YEARS: list[int] = [2012, 2017, 2022]
+
+# ---------------------------------------------------------------------------
+# CPI-U deflators (annual average, BLS series CUUR0000SA0)
+# Used to convert nominal dollars to real dollars in CPI_BASE_YEAR terms.
+# ---------------------------------------------------------------------------
+CPI_U: dict[int, float] = {
+    2012: 229.594,
+    2017: 245.120,
+    2022: 296.171,
+}
+CPI_BASE_YEAR: int = 2022
 
 # ---------------------------------------------------------------------------
 # Path constants
@@ -146,6 +177,10 @@ COG_FINANCE_BASE: str = (
 
 # Direct download URLs for the Individual Unit Finance files
 COG_FINANCE_URLS: dict[int, str] = {
+    2012: (
+        "https://www2.census.gov/programs-surveys/gov-finances/datasets/"
+        "2012/public-use-datasets/2012_Individual_Unit_File.zip"
+    ),
     2017: (
         "https://www2.census.gov/programs-surveys/gov-finances/datasets/"
         "2017/public-use-datasets/2017_Individual_Unit_File.zip"
@@ -158,6 +193,7 @@ COG_FINANCE_URLS: dict[int, str] = {
 
 # Known filenames inside each year's zip archive
 COG_FINANCE_DATA_FILES: dict[int, str] = {
+    2012: "2012FinEstDAT_09302015modp_pu.txt",
     2017: "2017FinEstDAT_06122023modp_pu.txt",
     2022: "2022_Individual_Unit_File/2022FinEstDAT_06052025modp_pu.txt",
 }
@@ -179,6 +215,10 @@ CAPITAL_OUTLAY_PREFIXES: list[str] = ["F", "G"]
 # Government types: 1=County, 2=Municipal, 3=Township, 4=Special District, 5=School District
 # ---------------------------------------------------------------------------
 COG_ORG_URLS: dict[int, str] = {
+    2012: (
+        "https://www2.census.gov/programs-surveys/gus/datasets/"
+        "2012/govt_units_2012.zip"
+    ),
     2017: (
         "https://www2.census.gov/programs-surveys/gus/datasets/"
         "2017/govt_units_2017.ZIP"
@@ -191,6 +231,7 @@ COG_ORG_URLS: dict[int, str] = {
 
 # Known filenames inside each year's organization zip archive
 COG_ORG_DATA_FILES: dict[int, str] = {
+    2012: "Govt_Units_2012_Final.xlsx",
     2017: "Govt_Units_2017_Final.xlsx",
     2022: "Govt_Units_2022_Final.xlsx",
 }
@@ -198,6 +239,11 @@ COG_ORG_DATA_FILES: dict[int, str] = {
 # Column name mappings that differ between 2017 and 2022 organization files
 # 2017 uses NAME, STATE_AB; 2022 uses UNIT_NAME, STATE, CENSUS_ID_GIDID
 COG_ORG_COLUMN_MAP: dict[int, dict[str, str]] = {
+    2012: {
+        "name": "NAME",
+        "state_ab": "STATE_AB",
+        "census_id": "CENSUS_ID",
+    },
     2017: {
         "name": "NAME",
         "state_ab": "STATE_AB",
@@ -208,4 +254,22 @@ COG_ORG_COLUMN_MAP: dict[int, dict[str, str]] = {
         "state_ab": "STATE",
         "census_id": "CENSUS_ID_GIDID",
     },
+}
+
+# ---------------------------------------------------------------------------
+# Urban Area / County Relationship Files and Gazetteer URLs
+# ---------------------------------------------------------------------------
+URBAN_RURAL_URL_2010: str = (
+    "https://www2.census.gov/geo/docs/maps-data/data/rel/ua_county_rel_10.txt"
+)
+
+GAZETTEER_URL_2010: str = (
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/Gaz_counties_national.zip"
+)
+
+# Mapping of panel year to the UA vintage that should be used for land area
+YEAR_TO_UA_VINTAGE: dict[int, int] = {
+    2012: 2010,
+    2017: 2010,
+    2022: 2020,
 }

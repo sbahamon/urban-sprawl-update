@@ -6,6 +6,7 @@ Tests are written before implementation (TDD). They cover:
 - Counting municipalities (type 2) and special districts (type 4) per county
 - Filtering to the 14 analysis states
 - Output schema validation (state_fips, county_fips, year, municipal_count, special_district_count)
+- 2012 Census of Governments year support
 """
 
 from pathlib import Path
@@ -190,3 +191,59 @@ class TestOutputSchema:
         """There should be exactly one row per state/county combination."""
         grouped = county_data.groupby(["state_fips", "county_fips"]).size()
         assert (grouped == 1).all(), "Should have exactly one row per county"
+
+
+class TestYear2012:
+    """Tests verifying 2012 Census of Governments year support."""
+
+    @pytest.fixture
+    def parsed_df(self, fixtures_dir: Path) -> pd.DataFrame:
+        return parse_org_file(fixtures_dir / "sample_gov_org.csv")
+
+    def test_count_by_type_year_2012(self, parsed_df):
+        """count_by_type with year=2012 should set year column to 2012."""
+        result = count_by_type(parsed_df, year=2012)
+        assert (result["year"] == 2012).all()
+
+    def test_2012_same_counts_as_other_years(self, parsed_df):
+        """Counts should be identical across years for the same fixture data."""
+        result_2012 = count_by_type(parsed_df, year=2012)
+        result_2017 = count_by_type(parsed_df, year=2017)
+        # Same fixture, so counts should match — only year column differs
+        assert len(result_2012) == len(result_2017)
+        for col in ["municipal_count", "special_district_count"]:
+            pd.testing.assert_series_equal(
+                result_2012[col].reset_index(drop=True),
+                result_2017[col].reset_index(drop=True),
+            )
+
+    def test_2012_output_schema(self, parsed_df):
+        """2012 output should have the same schema as other years."""
+        result = count_by_type(parsed_df, year=2012)
+        required = [
+            "state_fips", "county_fips", "year",
+            "municipal_count", "special_district_count",
+        ]
+        for col in required:
+            assert col in result.columns, f"Missing column: {col}"
+
+    def test_2012_in_config_cog_years(self):
+        """2012 should be in config.COG_YEARS."""
+        assert 2012 in config.COG_YEARS
+
+    def test_2012_has_org_url(self):
+        """config.COG_ORG_URLS should have a 2012 entry."""
+        assert 2012 in config.COG_ORG_URLS
+        assert config.COG_ORG_URLS[2012].startswith("https://")
+
+    def test_2012_has_org_data_file(self):
+        """config.COG_ORG_DATA_FILES should have a 2012 entry."""
+        assert 2012 in config.COG_ORG_DATA_FILES
+
+    def test_2012_has_column_map(self):
+        """config.COG_ORG_COLUMN_MAP should have a 2012 entry."""
+        assert 2012 in config.COG_ORG_COLUMN_MAP
+        col_map = config.COG_ORG_COLUMN_MAP[2012]
+        assert "name" in col_map
+        assert "state_ab" in col_map
+        assert "census_id" in col_map

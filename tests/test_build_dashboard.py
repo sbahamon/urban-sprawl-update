@@ -7,6 +7,10 @@ Verifies that the generated HTML dashboard:
 - Includes all 12 expenditure category names
 - Has both "Original" and "Updated" comparison labels
 - Is valid self-contained HTML with <html>, <head>, <body> tags
+- Contains the spec ladder table with all 6 specs
+- Contains the zero counts section
+- Contains the standardized effects section
+- Uses associational language (no "causes")
 """
 
 import json
@@ -56,7 +60,7 @@ def dashboard_file(regression_results: dict, tmp_path_factory) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# Original Tests (fixed for new structure)
 # ---------------------------------------------------------------------------
 
 
@@ -77,10 +81,7 @@ def test_html_contains_plotly(dashboard_html: str):
 
 def test_all_12_models_in_dashboard(dashboard_html: str):
     """Verify all 12 expenditure category names appear in the HTML."""
-    # Map snake_case category names to their human-readable equivalents
-    # The dashboard should contain each category in some form
     for cat in EXPENDITURE_CATEGORIES:
-        # Check either snake_case or a human-readable version
         readable = cat.replace("_", " ")
         assert cat in dashboard_html or readable in dashboard_html.lower(), (
             f"Expenditure category '{cat}' not found in dashboard HTML"
@@ -107,3 +108,97 @@ def test_html_is_self_contained(dashboard_html: str):
     assert "<body" in html_lower, "Missing <body> tag"
     assert "</html>" in html_lower, "Missing closing </html> tag"
     assert "</body>" in html_lower, "Missing closing </body> tag"
+
+
+# ---------------------------------------------------------------------------
+# New Tests: Spec Ladder
+# ---------------------------------------------------------------------------
+
+
+def test_spec_ladder_table_present(dashboard_html: str):
+    """Verify the spec ladder comparison table is present in the HTML."""
+    assert "spec-ladder-table" in dashboard_html, (
+        "Spec ladder table (id='spec-ladder-table') not found in dashboard"
+    )
+    assert "Specification Ladder" in dashboard_html, (
+        "'Specification Ladder' heading not found in dashboard"
+    )
+
+
+def test_all_6_spec_names_in_html(dashboard_html: str):
+    """Verify all 6 specification names appear in the HTML data."""
+    for spec_id in ["spec_1", "spec_2", "spec_3", "spec_4", "spec_5", "spec_6"]:
+        assert spec_id in dashboard_html, (
+            f"Spec '{spec_id}' not found in dashboard HTML"
+        )
+
+
+# ---------------------------------------------------------------------------
+# New Tests: Zero Counts
+# ---------------------------------------------------------------------------
+
+
+def test_zero_counts_section_present(dashboard_html: str):
+    """Verify the zero counts section is present in the HTML."""
+    assert "zero-counts-section" in dashboard_html, (
+        "Zero counts section (id='zero-counts-section') not found in dashboard"
+    )
+    assert "Zero-Value" in dashboard_html or "zero" in dashboard_html.lower(), (
+        "Zero counts content not found in dashboard"
+    )
+
+
+# ---------------------------------------------------------------------------
+# New Tests: Standardized Effects
+# ---------------------------------------------------------------------------
+
+
+def test_standardized_effects_section_present(dashboard_html: str):
+    """Verify the standardized effects section is present in the HTML."""
+    assert "standardized-effects-section" in dashboard_html, (
+        "Standardized effects section (id='standardized-effects-section') "
+        "not found in dashboard"
+    )
+    assert "associated with" in dashboard_html.lower(), (
+        "'associated with' text not found in standardized effects section"
+    )
+
+
+# ---------------------------------------------------------------------------
+# New Tests: Language Discipline
+# ---------------------------------------------------------------------------
+
+
+def test_associational_language_used(dashboard_html: str):
+    """Verify associational language is used, not causal language."""
+    # Should contain associational language
+    html_lower = dashboard_html.lower()
+    assert "associated with" in html_lower, (
+        "Dashboard should use 'associated with' language"
+    )
+
+    # Should NOT contain causal language
+    # Check for common causal phrases that should be avoided
+    causal_phrases = [
+        "density causes",
+        "density reduces",
+        "sprawl causes",
+        "sprawl reduces",
+    ]
+    for phrase in causal_phrases:
+        assert phrase not in html_lower, (
+            f"Dashboard contains causal language: '{phrase}'. "
+            "Use associational language instead."
+        )
+
+
+# ---------------------------------------------------------------------------
+# New Test: Methodology Link
+# ---------------------------------------------------------------------------
+
+
+def test_methodology_link_in_dashboard(dashboard_html: str):
+    """Verify the dashboard HTML contains a link to methodology.html."""
+    assert "methodology.html" in dashboard_html, (
+        "Dashboard does not contain a link to methodology.html"
+    )

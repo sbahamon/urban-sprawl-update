@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Urban Sprawl &amp; Public Service Costs: 1992 vs 2022</title>
+    <title>Urban Sprawl &amp; Public Service Costs: Spec Ladder Results</title>
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <style>
         :root {
@@ -18,6 +18,7 @@
             --yellow: #f39c12;
             --red: #e74c3c;
             --border: #e1e8ed;
+            --blue-light: #ebf5fb;
         }
 
         * {
@@ -50,12 +51,12 @@
         .header .subtitle {
             font-size: 1.05rem;
             opacity: 0.85;
-            max-width: 700px;
+            max-width: 750px;
             margin: 0 auto;
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 1300px;
             margin: 0 auto;
             padding: 2rem 1.5rem;
         }
@@ -83,7 +84,7 @@
         /* Summary stats grid */
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             gap: 1.25rem;
         }
 
@@ -95,31 +96,32 @@
         }
 
         .stat-box .value {
-            font-size: 2rem;
+            font-size: 1.8rem;
             font-weight: 700;
             color: var(--accent);
         }
 
         .stat-box .label {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             color: var(--text-light);
             margin-top: 0.25rem;
         }
 
-        /* Dropdown */
-        .model-selector {
+        /* Dropdown selectors */
+        .selector-row {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 1.5rem;
             margin-bottom: 1rem;
+            flex-wrap: wrap;
         }
 
-        .model-selector label {
+        .selector-row label {
             font-weight: 600;
             font-size: 0.95rem;
         }
 
-        .model-selector select {
+        .selector-row select {
             padding: 0.5rem 1rem;
             border: 2px solid var(--border);
             border-radius: 6px;
@@ -129,50 +131,59 @@
             min-width: 260px;
         }
 
-        .model-selector select:focus {
+        .selector-row select:focus {
             border-color: var(--accent);
             outline: none;
         }
 
-        /* Table */
-        .coef-table {
+        /* Tables */
+        .data-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
         }
 
-        .coef-table thead th {
+        .data-table thead th {
             background: var(--primary);
             color: #fff;
-            padding: 0.75rem 1rem;
+            padding: 0.7rem 0.8rem;
             text-align: left;
             font-weight: 600;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             text-transform: uppercase;
             letter-spacing: 0.03em;
+            white-space: nowrap;
         }
 
-        .coef-table tbody td {
-            padding: 0.65rem 1rem;
+        .data-table thead th.num {
+            text-align: right;
+        }
+
+        .data-table tbody td {
+            padding: 0.6rem 0.8rem;
             border-bottom: 1px solid var(--border);
         }
 
-        .coef-table tbody tr:hover {
+        .data-table tbody tr:hover {
             background: rgba(52, 152, 219, 0.04);
         }
 
-        .coef-table .var-name {
+        .data-table .var-name {
             font-weight: 600;
-            min-width: 200px;
+            min-width: 180px;
         }
 
-        .coef-table .num {
+        .data-table .num {
             text-align: right;
-            font-family: 'SF Mono', 'Fira Code', monospace;
-            font-size: 0.85rem;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.83rem;
         }
 
-        /* Color coding */
+        .data-table .bold-sig {
+            font-weight: 700;
+        }
+
+        /* Color coding for comparison table */
         .match-sig {
             background-color: rgba(39, 174, 96, 0.10) !important;
             border-left: 4px solid var(--green);
@@ -187,6 +198,10 @@
             background-color: rgba(231, 76, 60, 0.10) !important;
             border-left: 4px solid var(--red);
         }
+
+        /* Spec ladder sign highlighting */
+        .sign-pos { color: var(--green); }
+        .sign-neg { color: var(--red); }
 
         /* Legend */
         .legend {
@@ -209,17 +224,9 @@
             border-radius: 3px;
         }
 
-        .legend-swatch.green {
-            background: var(--green);
-        }
-
-        .legend-swatch.yellow {
-            background: var(--yellow);
-        }
-
-        .legend-swatch.red {
-            background: var(--red);
-        }
+        .legend-swatch.green { background: var(--green); }
+        .legend-swatch.yellow { background: var(--yellow); }
+        .legend-swatch.red { background: var(--red); }
 
         /* Model info */
         .model-info {
@@ -272,6 +279,76 @@
             color: var(--secondary);
         }
 
+        /* Zero counts table */
+        .zero-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        .zero-table thead th {
+            background: var(--primary);
+            color: #fff;
+            padding: 0.65rem 0.8rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.82rem;
+        }
+
+        .zero-table thead th.num {
+            text-align: right;
+        }
+
+        .zero-table tbody td {
+            padding: 0.55rem 0.8rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .zero-table tbody td.num {
+            text-align: right;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+        }
+
+        .zero-table tbody tr:hover {
+            background: rgba(52, 152, 219, 0.04);
+        }
+
+        .zero-highlight {
+            background-color: rgba(231, 76, 60, 0.08) !important;
+            font-weight: 600;
+        }
+
+        /* Standardized effects */
+        .std-effects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+        }
+
+        .std-effect-card {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            border-left: 4px solid var(--accent);
+        }
+
+        .std-effect-card .cat-name {
+            font-weight: 700;
+            font-size: 0.92rem;
+            margin-bottom: 0.35rem;
+            color: var(--secondary);
+        }
+
+        .std-effect-card .effect-text {
+            font-size: 0.85rem;
+            color: var(--text);
+        }
+
+        .std-effect-card .effect-value {
+            font-weight: 700;
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+        }
+
         /* Chart */
         #density-chart {
             width: 100%;
@@ -288,12 +365,22 @@
             margin-top: 2rem;
         }
 
+        /* Section description */
+        .section-desc {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+
         /* Responsive */
         @media (max-width: 768px) {
             .header h1 { font-size: 1.4rem; }
             .stats-grid { grid-template-columns: repeat(2, 1fr); }
-            .coef-table { font-size: 0.8rem; }
-            .coef-table thead th, .coef-table tbody td { padding: 0.5rem; }
+            .data-table { font-size: 0.78rem; }
+            .data-table thead th, .data-table tbody td { padding: 0.4rem; }
+            .selector-row { flex-direction: column; gap: 0.5rem; }
+            .selector-row select { min-width: 100%; }
         }
     </style>
 </head>
@@ -301,13 +388,20 @@
 
 <!-- ===== HEADER ===== -->
 <div class="header">
-    <h1>Urban Sprawl &amp; Public Service Costs: 1992 vs 2022</h1>
+    <h1>Urban Sprawl &amp; Public Service Costs</h1>
     <p class="subtitle">
         Replication and update of Carruthers &amp; Ulfarsson (2003).
-        Comparing semilog OLS results from the original 1982&ndash;92 data
-        with updated 2017&ndash;2022 Census of Governments data across
-        362 metropolitan counties in
-        14 fast-growing US states.
+        3-year panel (2012&ndash;2022) in real 2022 dollars (CPI-adjusted).
+        Semilog OLS with a 6-specification robustness ladder across
+        394 metropolitan counties in 14 fast-growing US states.
+    </p>
+    <p style="margin-top:0.75rem;">
+        <a href="methodology.html"
+           style="color:rgba(255,255,255,0.95);text-decoration:none;
+                  background:rgba(255,255,255,0.12);padding:0.4rem 1rem;
+                  border-radius:5px;font-weight:600;font-size:0.95rem;">
+            Methodology &rarr;
+        </a>
     </p>
 </div>
 
@@ -319,60 +413,169 @@
         <div class="card-body">
             <div class="stats-grid">
                 <div class="stat-box">
-                    <div class="value">362</div>
-                    <div class="label">Metropolitan Counties</div>
+                    <div class="value">~394</div>
+                    <div class="label">Counties (varies by year)</div>
                 </div>
                 <div class="stat-box">
-                    <div class="value">14</div>
-                    <div class="label">States</div>
+                    <div class="value">3</div>
+                    <div class="label">Years (2012, 2017, 2022)</div>
                 </div>
                 <div class="stat-box">
-                    <div class="value">2017, 2022</div>
-                    <div class="label">Census Years</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">724</div>
+                    <div class="value">1,148</div>
                     <div class="label">Total Observations</div>
                 </div>
                 <div class="stat-box">
-                    <div class="value">0.699</div>
-                    <div class="label">R-squared (Total Direct)</div>
+                    <div class="value">72</div>
+                    <div class="label">Models (12 cat. x 6 specs)</div>
                 </div>
                 <div class="stat-box">
-                    <div class="value">HC1 (Robust)</div>
+                    <div class="value">HC1 + Clustered</div>
                     <div class="label">Standard Errors</div>
+                </div>
+                <div class="stat-box">
+                    <div class="value">Real 2022</div>
+                    <div class="label">Dollars (CPI-adjusted)</div>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- ===== SPEC LADDER COMPARISON TABLE ===== -->
+    <div class="card" id="spec-ladder-section">
+        <div class="card-header">Specification Ladder: Density Coefficient Across 6 Specs</div>
+        <div class="card-body">
+            <p class="section-desc">
+                The spec ladder shows how the density coefficient changes across
+                6 progressively different model specifications. Spec 1 matches the
+                original paper; subsequent specs add county fixed effects, clustered
+                standard errors, additional controls, or alternative dependent variable
+                transforms. Bold values indicate statistical significance at p &lt; 0.05.
+            </p>
+            <div class="selector-row">
+                <label for="ladder-cat-select">Expenditure Category:</label>
+                <select id="ladder-cat-select">
+                    <option value="total_direct" selected>Total Direct</option>
+                    <option value="capital_facilities">Capital Facilities</option>
+                    <option value="roadways">Roadways</option>
+                    <option value="other_transportation">Other Transportation</option>
+                    <option value="sewerage">Sewerage</option>
+                    <option value="trash_collection">Trash Collection</option>
+                    <option value="housing_community_dev">Housing & Community Dev.</option>
+                    <option value="police_protection">Police Protection</option>
+                    <option value="fire_protection">Fire Protection</option>
+                    <option value="parks_recreation">Parks & Recreation</option>
+                    <option value="education">Education</option>
+                    <option value="libraries">Libraries</option>
+
+                </select>
+            </div>
+            <table class="data-table" id="spec-ladder-table">
+                <thead>
+                    <tr>
+                        <th>Spec</th>
+                        <th>FE Type</th>
+                        <th>SE Type</th>
+                        <th>DV Transform</th>
+                        <th>Revenue</th>
+                        <th>Extra Controls</th>
+                        <th class="num">Density Coeff</th>
+                        <th class="num">Density SE</th>
+                        <th class="num">p-value</th>
+                        <th class="num">N</th>
+                        <th class="num">R-squared</th>
+                    </tr>
+                </thead>
+                <tbody id="ladder-tbody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- ===== DENSITY COEFFICIENT BAR CHART ===== -->
     <div class="card">
-        <div class="card-header">Density Coefficient Comparison: Original (1992) vs Updated (2022)</div>
+        <div class="card-header">Density Coefficient Comparison: Original (1992) vs Updated Spec 1 (2022)</div>
         <div class="card-body">
+            <p class="section-desc">
+                Comparing original paper density coefficients with our Spec 1 baseline
+                replication. Error bars show 95% confidence intervals. Original paper
+                used 1982&ndash;92 data; updated results use 2012&ndash;2022 panel in real 2022 dollars.
+            </p>
             <div id="density-chart"></div>
         </div>
     </div>
 
-    <!-- ===== COEFFICIENT COMPARISON TABLE ===== -->
-    <div class="card">
-        <div class="card-header">Coefficient Comparison: Original vs Updated</div>
+    <!-- ===== STANDARDIZED EFFECTS ===== -->
+    <div class="card" id="standardized-effects-section">
+        <div class="card-header">Standardized Effects: +1 SD Density Change</div>
         <div class="card-body">
-            <div class="model-selector">
+            <p class="section-desc">
+                For each expenditure category, the standardized effect shows the
+                percentage change in per capita spending associated with a one
+                standard-deviation increase in density.
+                Values from Spec 1 (baseline). In the semilog model, the standardized
+                coefficient approximates the percentage change.
+            </p>
+            <div class="selector-row">
+                <label for="std-spec-select">Specification:</label>
+                <select id="std-spec-select">
+                    <option value="spec_1" selected>Spec 1 (Baseline)</option>
+                    <option value="spec_2">Spec 2 (County FE)</option>
+                    <option value="spec_3">Spec 3 (+ Controls)</option>
+                    <option value="spec_4">Spec 4 (log1p)</option>
+                    <option value="spec_5">Spec 5 (No Revenue)</option>
+                    <option value="spec_6">Spec 6 (State FE + Controls)</option>
+                </select>
+            </div>
+            <div class="std-effects-grid" id="std-effects-grid">
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== ZERO COUNTS TABLE ===== -->
+    <div class="card" id="zero-counts-section">
+        <div class="card-header">Zero-Value Expenditure Counts</div>
+        <div class="card-body">
+            <p class="section-desc">
+                Number and percentage of county-year observations with zero
+                expenditure in each category. This justifies the ln(1+y)
+                specification in Spec 4: categories with substantial zeros
+                (e.g., Other Transportation at 17.9%) lose observations under
+                ln(y), potentially biasing results.
+            </p>
+            <table class="zero-table" id="zero-counts-table">
+                <thead>
+                    <tr>
+                        <th>Expenditure Category</th>
+                        <th class="num">Zero Obs</th>
+                        <th class="num">% Zero</th>
+                        <th class="num">Total Obs</th>
+                    </tr>
+                </thead>
+                <tbody id="zero-tbody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===== ORIGINAL VS UPDATED COMPARISON TABLE ===== -->
+    <div class="card">
+        <div class="card-header">Coefficient Comparison: Original (1992) vs Updated Spec 1 (2022)</div>
+        <div class="card-body">
+            <div class="selector-row">
                 <label for="model-select">Expenditure Model:</label>
                 <select id="model-select">
-            <option value="total_direct" selected>Total Direct</option>
-            <option value="capital_facilities">Capital Facilities</option>
-            <option value="roadways">Roadways</option>
-            <option value="other_transportation">Other Transportation</option>
-            <option value="sewerage">Sewerage</option>
-            <option value="trash_collection">Trash Collection</option>
-            <option value="housing_community_dev">Housing & Community Dev.</option>
-            <option value="police_protection">Police Protection</option>
-            <option value="fire_protection">Fire Protection</option>
-            <option value="parks_recreation">Parks & Recreation</option>
-            <option value="education">Education</option>
-            <option value="libraries">Libraries</option>
+                    <option value="total_direct" selected>Total Direct</option>
+                    <option value="capital_facilities">Capital Facilities</option>
+                    <option value="roadways">Roadways</option>
+                    <option value="other_transportation">Other Transportation</option>
+                    <option value="sewerage">Sewerage</option>
+                    <option value="trash_collection">Trash Collection</option>
+                    <option value="housing_community_dev">Housing & Community Dev.</option>
+                    <option value="police_protection">Police Protection</option>
+                    <option value="fire_protection">Fire Protection</option>
+                    <option value="parks_recreation">Parks & Recreation</option>
+                    <option value="education">Education</option>
+                    <option value="libraries">Libraries</option>
 
                 </select>
             </div>
@@ -390,7 +593,7 @@
                     Sign flipped
                 </div>
             </div>
-            <table class="coef-table">
+            <table class="data-table">
                 <thead>
                     <tr>
                         <th>Variable</th>
@@ -416,35 +619,48 @@
         <div class="card-body">
             <ol class="findings-list">
                 <li data-num="1">
-                    <strong>Density-cost relationship has largely reversed or weakened.</strong>
-                    The original paper found that higher density significantly reduced
-                    per capita costs for most expenditure categories (negative coefficients
-                    on density for 9 of 12 models). In the updated data, density
-                    coefficients are positive in 10 of 12 models, though mostly
-                    insignificant. The "sprawl costs more" narrative is not supported
-                    by the 2017&ndash;2022 data.
+                    <strong>Density is not consistently associated with lower per capita costs.</strong>
+                    The original paper found that higher density was associated with significantly
+                    lower per capita costs for most expenditure categories (negative density
+                    coefficients in 9 of 12 models). In the updated 2012&ndash;2022 panel,
+                    density coefficients are near zero or positive in most categories under the
+                    baseline specification. The conditional correlation between density and spending
+                    is sensitive to specification choice.
                 </li>
                 <li data-num="2">
-                    <strong>Revenue variables remain robustly positive</strong> &mdash;
-                    the most consistent finding across both time periods. Per capita
-                    local tax revenue and intergovernmental revenue are highly
-                    significant and positive in nearly every model, confirming that
-                    jurisdictions with more revenue spend more, regardless of
-                    development patterns.
+                    <strong>The density effect depends on specification.</strong>
+                    The spec ladder reveals that the density coefficient is sensitive to
+                    the choice of fixed effects (state vs. county), standard error clustering,
+                    and inclusion of revenue controls. This highlights the importance of
+                    robustness testing rather than relying on a single specification.
                 </li>
                 <li data-num="3">
-                    <strong>Other Transportation is the one category where the original
-                    finding replicates.</strong> The density coefficient remains positive
-                    and highly significant (0.105, t=4.29), matching the original
-                    paper's finding (0.10, t=3.41). This includes transit, airports,
-                    and ports &mdash; services where economies of density favor more
-                    spending, not less.
+                    <strong>Revenue variables remain robustly associated with spending</strong> &mdash;
+                    the most consistent finding across both time periods and all specifications.
+                    Per capita local tax revenue and intergovernmental revenue are highly
+                    significant and positive in nearly every model.
+                    Note: revenue controls are endogenous &mdash; Spec 5 shows results
+                    without them.
                 </li>
                 <li data-num="4">
+                    <strong>Other Transportation: the one category where the original
+                    finding replicates.</strong> The density coefficient remains positive
+                    and is associated with higher spending, consistent with the original
+                    paper. This includes transit, airports, and ports &mdash; services
+                    where economies of density favor more spending, not less.
+                </li>
+                <li data-num="5">
+                    <strong>Dollars are now inflation-adjusted.</strong>
+                    All expenditure and revenue variables are deflated to real 2022
+                    dollars using CPI-U annual averages. The 2012 panel year was added
+                    for improved identification (T=3 vs. the original T=2).
+                </li>
+                <li data-num="6">
                     <strong>The spatial extent effect persists.</strong> Urbanized land
-                    acres remains positive and significant in most models, consistent
-                    with the original finding that counties covering more geographic
-                    area face higher per-capita costs for service delivery.
+                    area remains positively associated with per capita costs in most
+                    models under State FE specifications, consistent with the original
+                    finding that counties covering more geographic area face higher
+                    per-capita costs for service delivery.
                 </li>
             </ol>
         </div>
@@ -454,16 +670,16 @@
 
 <div class="footer">
     Urban Sprawl Replication Project &mdash; Replication of Carruthers &amp; Ulfarsson (2003)
-    &mdash; Data: 2017 &amp; 2022 Census of Governments
+    &mdash; Data: 2012, 2017, &amp; 2022 Census of Governments &mdash; Real 2022 Dollars
 </div>
 
 <script>
 // ===== DATA =====
-var tableData = {
+var comparisonTableData = {
   "total_direct": {
     "label": "Total Direct",
-    "r_squared": 0.698652913719173,
-    "n_obs": 724,
+    "r_squared": 0.6822930511773838,
+    "n_obs": 1148,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -471,11 +687,11 @@ var tableData = {
         "orig_coef": -0.03,
         "orig_t": -2.52,
         "orig_stars": "**",
-        "upd_coef": 0.0020329719010661147,
-        "upd_t": 1.3216292285763993,
-        "upd_p": 0.1862916455225988,
+        "upd_coef": -0.0005982470482805962,
+        "upd_t": -1.483347246751614,
+        "upd_p": 0.1379821755294769,
         "upd_stars": "",
-        "color_class": "flipped"
+        "color_class": "match-insig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -483,9 +699,9 @@ var tableData = {
         "orig_coef": 0.005,
         "orig_t": 4.1,
         "orig_stars": "***",
-        "upd_coef": 3.038380893730381e-07,
-        "upd_t": 3.0739634859302107,
-        "upd_p": 0.0021123528472971097,
+        "upd_coef": 4.0662339780075473e-07,
+        "upd_t": 4.606815149740538,
+        "upd_p": 4.0888317565417726e-06,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -495,11 +711,11 @@ var tableData = {
         "orig_coef": 0.0,
         "orig_t": 0.28,
         "orig_stars": "",
-        "upd_coef": -4.00375799899911e-08,
-        "upd_t": -1.3629767441482417,
-        "upd_p": 0.17288984003478958,
+        "upd_coef": 2.587223263884423e-09,
+        "upd_t": 0.40796534238102,
+        "upd_p": 0.6832991194451663,
         "upd_stars": "",
-        "color_class": "flipped"
+        "color_class": "match-insig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -507,10 +723,10 @@ var tableData = {
         "orig_coef": -0.33,
         "orig_t": -1.85,
         "orig_stars": "*",
-        "upd_coef": -0.41472751371131533,
-        "upd_t": -2.4364973670020245,
-        "upd_p": 0.014830277423237403,
-        "upd_stars": "**",
+        "upd_coef": -0.26235827394719746,
+        "upd_t": -2.856915059157539,
+        "upd_p": 0.004277802987364764,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -519,9 +735,9 @@ var tableData = {
         "orig_coef": 0.12,
         "orig_t": 1.63,
         "orig_stars": "",
-        "upd_coef": 0.1710758600419957,
-        "upd_t": 2.05604263693278,
-        "upd_p": 0.03977840663502267,
+        "upd_coef": 0.11638427764136727,
+        "upd_t": 2.1267716585339755,
+        "upd_p": 0.033439060220555365,
         "upd_stars": "**",
         "color_class": "match-sig"
       },
@@ -531,9 +747,9 @@ var tableData = {
         "orig_coef": 0.07,
         "orig_t": 2.19,
         "orig_stars": "**",
-        "upd_coef": 0.09875247938892234,
-        "upd_t": 4.613588739891145,
-        "upd_p": 3.957751708766353e-06,
+        "upd_coef": 0.10777055768980073,
+        "upd_t": 6.193045721262578,
+        "upd_p": 5.901260164663255e-10,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -543,9 +759,9 @@ var tableData = {
         "orig_coef": 0.0003,
         "orig_t": 5.41,
         "orig_stars": "***",
-        "upd_coef": 0.00023398156504264694,
-        "upd_t": 12.052756412203152,
-        "upd_p": 1.8757069230021585e-33,
+        "upd_coef": 0.00022751090329088333,
+        "upd_t": 16.122513366301536,
+        "upd_p": 1.7725124168559063e-58,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -555,9 +771,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 6.23,
         "orig_stars": "***",
-        "upd_coef": 0.00017254656452781272,
-        "upd_t": 12.255677373828457,
-        "upd_p": 1.5663501913546395e-34,
+        "upd_coef": 0.0001830304094963405,
+        "upd_t": 14.924633464494164,
+        "upd_p": 2.2788433989589156e-50,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -565,8 +781,8 @@ var tableData = {
   },
   "capital_facilities": {
     "label": "Capital Facilities",
-    "r_squared": 0.5175877029914655,
-    "n_obs": 724,
+    "r_squared": 0.5109181496761782,
+    "n_obs": 1148,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -574,11 +790,11 @@ var tableData = {
         "orig_coef": -0.03,
         "orig_t": -1.86,
         "orig_stars": "*",
-        "upd_coef": 0.003946587655803085,
-        "upd_t": 1.174735559683342,
-        "upd_p": 0.24010052813067684,
+        "upd_coef": -0.0016033586039314106,
+        "upd_t": -0.9235545100894929,
+        "upd_p": 0.3557183073687007,
         "upd_stars": "",
-        "color_class": "flipped"
+        "color_class": "match-insig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -586,9 +802,9 @@ var tableData = {
         "orig_coef": 0.01,
         "orig_t": 4.18,
         "orig_stars": "***",
-        "upd_coef": 9.039974106437201e-07,
-        "upd_t": 4.195561218462424,
-        "upd_p": 2.721967518205211e-05,
+        "upd_coef": 8.014424950769718e-07,
+        "upd_t": 5.146933005432788,
+        "upd_p": 2.6477983627456383e-07,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -598,11 +814,11 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.34,
         "orig_stars": "",
-        "upd_coef": -5.606378118147803e-08,
-        "upd_t": -0.9927734511977245,
-        "upd_p": 0.32082037069067293,
+        "upd_coef": 5.22180675810899e-09,
+        "upd_t": 0.20936519368898915,
+        "upd_p": 0.834163162041161,
         "upd_stars": "",
-        "color_class": "flipped"
+        "color_class": "match-insig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -610,10 +826,10 @@ var tableData = {
         "orig_coef": -0.26,
         "orig_t": -0.97,
         "orig_stars": "",
-        "upd_coef": -0.7169546868801849,
-        "upd_t": -1.8851234441216353,
-        "upd_p": 0.05941317352176059,
-        "upd_stars": "*",
+        "upd_coef": -1.135238594784725,
+        "upd_t": -4.408263430823653,
+        "upd_p": 1.0420275590467588e-05,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -622,9 +838,9 @@ var tableData = {
         "orig_coef": 0.2,
         "orig_t": 1.32,
         "orig_stars": "",
-        "upd_coef": 0.4547606030628851,
-        "upd_t": 2.2572363480574675,
-        "upd_p": 0.023993310307671982,
+        "upd_coef": 0.29532208087522754,
+        "upd_t": 2.3019105594336815,
+        "upd_p": 0.02134021660359177,
         "upd_stars": "**",
         "color_class": "match-sig"
       },
@@ -634,10 +850,10 @@ var tableData = {
         "orig_coef": 0.08,
         "orig_t": 1.6,
         "orig_stars": "",
-        "upd_coef": 0.1334977699750482,
-        "upd_t": 2.364362846855281,
-        "upd_p": 0.01806111350597982,
-        "upd_stars": "**",
+        "upd_coef": 0.12641302684482272,
+        "upd_t": 2.9478121709335907,
+        "upd_p": 0.0032003144881935226,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -646,9 +862,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 4.47,
         "orig_stars": "***",
-        "upd_coef": 0.00039367513838149606,
-        "upd_t": 9.46654037154251,
-        "upd_p": 2.8926567960637214e-21,
+        "upd_coef": 0.0003692381267191285,
+        "upd_t": 13.301415214846628,
+        "upd_p": 2.271281627846534e-40,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -658,9 +874,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 3.92,
         "orig_stars": "***",
-        "upd_coef": 9.717692465041454e-05,
-        "upd_t": 3.711258312369147,
-        "upd_p": 0.00020623151801777296,
+        "upd_coef": 0.0001427515972072336,
+        "upd_t": 6.430814745345967,
+        "upd_p": 1.269217734051881e-10,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -668,8 +884,8 @@ var tableData = {
   },
   "roadways": {
     "label": "Roadways",
-    "r_squared": 0.5938550852655704,
-    "n_obs": 718,
+    "r_squared": 0.5982514790869917,
+    "n_obs": 1142,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -677,10 +893,10 @@ var tableData = {
         "orig_coef": -0.06,
         "orig_t": -7.09,
         "orig_stars": "***",
-        "upd_coef": 0.005023747028195172,
-        "upd_t": 1.657461853357216,
-        "upd_p": 0.097426135076371,
-        "upd_stars": "*",
+        "upd_coef": 0.0059841063796499845,
+        "upd_t": 4.809105163388067,
+        "upd_p": 1.5160743578294513e-06,
+        "upd_stars": "***",
         "color_class": "flipped"
       },
       {
@@ -689,9 +905,9 @@ var tableData = {
         "orig_coef": 0.003,
         "orig_t": 2.35,
         "orig_stars": "**",
-        "upd_coef": -3.714763913158667e-08,
-        "upd_t": -0.20683805261151336,
-        "upd_p": 0.8361363370103232,
+        "upd_coef": -6.660411772184913e-08,
+        "upd_t": -0.5331094684997548,
+        "upd_p": 0.5939578050506008,
         "upd_stars": "",
         "color_class": "flipped"
       },
@@ -701,11 +917,11 @@ var tableData = {
         "orig_coef": -0.0002,
         "orig_t": -1.27,
         "orig_stars": "",
-        "upd_coef": -6.410846632018335e-08,
-        "upd_t": -1.1132353426654866,
-        "upd_p": 0.2656073673287048,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": -1.457895429585604e-07,
+        "upd_t": -4.421545024761832,
+        "upd_p": 9.7997638008705e-06,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -713,11 +929,11 @@ var tableData = {
         "orig_coef": 0.32,
         "orig_t": 1.72,
         "orig_stars": "*",
-        "upd_coef": -0.5035051844386976,
-        "upd_t": -1.2983517269281875,
-        "upd_p": 0.19416649906616124,
+        "upd_coef": 0.37495887024426044,
+        "upd_t": 1.6379521644961004,
+        "upd_p": 0.10143167289304036,
         "upd_stars": "",
-        "color_class": "flipped"
+        "color_class": "match-insig"
       },
       {
         "variable": "Special Districts (per 1K pop)",
@@ -725,9 +941,9 @@ var tableData = {
         "orig_coef": 0.31,
         "orig_t": 4.26,
         "orig_stars": "***",
-        "upd_coef": 0.29290892476579555,
-        "upd_t": 1.4002996074703105,
-        "upd_p": 0.16142361834814722,
+        "upd_coef": 0.1128149700937984,
+        "upd_t": 1.1848934254742645,
+        "upd_p": 0.2360595871770439,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -737,9 +953,9 @@ var tableData = {
         "orig_coef": -0.08,
         "orig_t": -2.8,
         "orig_stars": "***",
-        "upd_coef": 0.031923181286367466,
-        "upd_t": 0.5790737190084787,
-        "upd_p": 0.5625394322767289,
+        "upd_coef": 0.0031699333885830405,
+        "upd_t": 0.07574234063986109,
+        "upd_p": 0.9396240897641623,
         "upd_stars": "",
         "color_class": "flipped"
       },
@@ -749,9 +965,9 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 1.54,
         "orig_stars": "",
-        "upd_coef": 0.0002984100484998802,
-        "upd_t": 7.356925417991911,
-        "upd_p": 1.881944249412343e-13,
+        "upd_coef": 0.00028396965966496986,
+        "upd_t": 10.744564493673321,
+        "upd_p": 6.2857867994036144e-27,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -761,9 +977,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 4.38,
         "orig_stars": "***",
-        "upd_coef": 9.267859249882105e-05,
-        "upd_t": 3.122545980316709,
-        "upd_p": 0.0017929409674542968,
+        "upd_coef": 9.19824772286768e-05,
+        "upd_t": 3.998057674635684,
+        "upd_p": 6.386439182838557e-05,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -771,8 +987,8 @@ var tableData = {
   },
   "other_transportation": {
     "label": "Other Transportation",
-    "r_squared": 0.4424117286724044,
-    "n_obs": 610,
+    "r_squared": 0.44048947949512196,
+    "n_obs": 943,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -780,9 +996,9 @@ var tableData = {
         "orig_coef": 0.1,
         "orig_t": 3.41,
         "orig_stars": "***",
-        "upd_coef": 0.10518875442390496,
-        "upd_t": 4.286953384117062,
-        "upd_p": 1.8114028642910807e-05,
+        "upd_coef": 0.030698585642954346,
+        "upd_t": 2.6320117441852076,
+        "upd_p": 0.008488092870852728,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -792,9 +1008,9 @@ var tableData = {
         "orig_coef": 0.01,
         "orig_t": 1.82,
         "orig_stars": "*",
-        "upd_coef": 2.9629612904699053e-06,
-        "upd_t": 5.751060624901051,
-        "upd_p": 8.868530345198163e-09,
+        "upd_coef": 3.1347580175947506e-06,
+        "upd_t": 8.148588781944655,
+        "upd_p": 3.681956833534899e-16,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -804,9 +1020,9 @@ var tableData = {
         "orig_coef": -0.001,
         "orig_t": -1.07,
         "orig_stars": "",
-        "upd_coef": -1.2970654581033692e-06,
-        "upd_t": -4.885157349086537,
-        "upd_p": 1.0334628731020239e-06,
+        "upd_coef": -5.013521020253344e-07,
+        "upd_t": -3.122449169697014,
+        "upd_p": 0.0017935307329969886,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -816,10 +1032,10 @@ var tableData = {
         "orig_coef": -1.64,
         "orig_t": -1.88,
         "orig_stars": "*",
-        "upd_coef": -4.487943271745278,
-        "upd_t": -2.5171650410607587,
-        "upd_p": 0.011830339834819265,
-        "upd_stars": "**",
+        "upd_coef": -3.7417425385046545,
+        "upd_t": -3.51265061019194,
+        "upd_p": 0.0004436604734424538,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -828,11 +1044,11 @@ var tableData = {
         "orig_coef": -0.82,
         "orig_t": -2.37,
         "orig_stars": "**",
-        "upd_coef": -0.9125523383948098,
-        "upd_t": -1.3280181423772388,
-        "upd_p": 0.18417211353740126,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": -0.691227530252154,
+        "upd_t": -1.927408018572935,
+        "upd_p": 0.053928801105331575,
+        "upd_stars": "*",
+        "color_class": "match-sig"
       },
       {
         "variable": "Central City (dummy)",
@@ -840,11 +1056,11 @@ var tableData = {
         "orig_coef": 0.33,
         "orig_t": 2.23,
         "orig_stars": "**",
-        "upd_coef": 0.18518128527014438,
-        "upd_t": 1.0797980129509601,
-        "upd_p": 0.2802321362346899,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": 0.25454492404301743,
+        "upd_t": 1.8729040400368402,
+        "upd_p": 0.06108163721219156,
+        "upd_stars": "*",
+        "color_class": "match-sig"
       },
       {
         "variable": "Local Tax Revenue (per cap)",
@@ -852,9 +1068,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 3.43,
         "orig_stars": "***",
-        "upd_coef": 0.0011403893407148434,
-        "upd_t": 8.956411657525315,
-        "upd_p": 3.354159638395351e-19,
+        "upd_coef": 0.000937287328406456,
+        "upd_t": 11.421420705423053,
+        "upd_p": 3.2684673420763844e-30,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -864,9 +1080,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 2.82,
         "orig_stars": "***",
-        "upd_coef": 0.00029657883329884836,
-        "upd_t": 4.269923791724622,
-        "upd_p": 1.9553976937583626e-05,
+        "upd_coef": 0.0003671450617829996,
+        "upd_t": 6.2312999022159135,
+        "upd_p": 4.625805765337626e-10,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -874,8 +1090,8 @@ var tableData = {
   },
   "sewerage": {
     "label": "Sewerage",
-    "r_squared": 0.4671815895148177,
-    "n_obs": 716,
+    "r_squared": 0.4494529052411933,
+    "n_obs": 1137,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -883,10 +1099,10 @@ var tableData = {
         "orig_coef": 0.03,
         "orig_t": 1.12,
         "orig_stars": "",
-        "upd_coef": -0.005697561782093737,
-        "upd_t": -1.4693638047236997,
-        "upd_p": 0.14173413922932848,
-        "upd_stars": "",
+        "upd_coef": -0.002033887066102003,
+        "upd_t": -1.8893449684320531,
+        "upd_p": 0.05884561967577245,
+        "upd_stars": "*",
         "color_class": "flipped"
       },
       {
@@ -895,9 +1111,9 @@ var tableData = {
         "orig_coef": 0.003,
         "orig_t": 1.32,
         "orig_stars": "",
-        "upd_coef": 6.960125990205561e-07,
-        "upd_t": 3.0041613018370583,
-        "upd_p": 0.002663140927181448,
+        "upd_coef": 5.938082172058135e-07,
+        "upd_t": 3.213196383472099,
+        "upd_p": 0.0013126650186333067,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -907,9 +1123,9 @@ var tableData = {
         "orig_coef": 0.0003,
         "orig_t": 0.6,
         "orig_stars": "",
-        "upd_coef": 4.574888350720176e-08,
-        "upd_t": 0.6338367045655481,
-        "upd_p": 0.5261873965255616,
+        "upd_coef": 7.098412080114175e-09,
+        "upd_t": 0.4591871761615205,
+        "upd_p": 0.646099758689712,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -919,9 +1135,9 @@ var tableData = {
         "orig_coef": -1.42,
         "orig_t": -3.25,
         "orig_stars": "***",
-        "upd_coef": -1.6488952063259088,
-        "upd_t": -3.6284217362126836,
-        "upd_p": 0.00028515916721995696,
+        "upd_coef": -1.0274681540010493,
+        "upd_t": -2.746262007154956,
+        "upd_p": 0.006027860270776747,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -931,11 +1147,11 @@ var tableData = {
         "orig_coef": 0.27,
         "orig_t": 1.79,
         "orig_stars": "*",
-        "upd_coef": 0.21125679586630564,
-        "upd_t": 1.0345344181524971,
-        "upd_p": 0.30088639512827164,
+        "upd_coef": -0.228620262458818,
+        "upd_t": -1.3238882909382668,
+        "upd_p": 0.18554014751304337,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Central City (dummy)",
@@ -943,9 +1159,9 @@ var tableData = {
         "orig_coef": 0.32,
         "orig_t": 4.75,
         "orig_stars": "***",
-        "upd_coef": 0.3723872817396835,
-        "upd_t": 4.6036765044951595,
-        "upd_p": 4.15097078022351e-06,
+        "upd_coef": 0.3842028442145087,
+        "upd_t": 6.469854342971806,
+        "upd_p": 9.809743160847954e-11,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -955,9 +1171,9 @@ var tableData = {
         "orig_coef": 0.0005,
         "orig_t": 3.57,
         "orig_stars": "***",
-        "upd_coef": 0.0003485082802349781,
-        "upd_t": 8.096455381653044,
-        "upd_p": 5.658371759361257e-16,
+        "upd_coef": 0.00034137041400607315,
+        "upd_t": 11.228082078986416,
+        "upd_p": 2.9685218749610883e-29,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -967,18 +1183,18 @@ var tableData = {
         "orig_coef": 0.0003,
         "orig_t": 1.79,
         "orig_stars": "*",
-        "upd_coef": 7.835215332262166e-05,
-        "upd_t": 2.1083868202361273,
-        "upd_p": 0.03499754353878592,
-        "upd_stars": "**",
+        "upd_coef": 8.185154705404803e-05,
+        "upd_t": 2.775660856971066,
+        "upd_p": 0.0055089640276597355,
+        "upd_stars": "***",
         "color_class": "match-sig"
       }
     ]
   },
   "trash_collection": {
     "label": "Trash Collection",
-    "r_squared": 0.3847342911825976,
-    "n_obs": 710,
+    "r_squared": 0.3596556843242018,
+    "n_obs": 1129,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -986,9 +1202,9 @@ var tableData = {
         "orig_coef": -0.02,
         "orig_t": -0.71,
         "orig_stars": "",
-        "upd_coef": 0.004517981502094407,
-        "upd_t": 0.9512428752694275,
-        "upd_p": 0.3414810980283668,
+        "upd_coef": 0.001097869727316267,
+        "upd_t": 1.2411352368411173,
+        "upd_p": 0.21455579441328043,
         "upd_stars": "",
         "color_class": "flipped"
       },
@@ -998,9 +1214,9 @@ var tableData = {
         "orig_coef": -0.003,
         "orig_t": -1.06,
         "orig_stars": "",
-        "upd_coef": -4.203024412098324e-07,
-        "upd_t": -1.5008831052336602,
-        "upd_p": 0.1333857986786486,
+        "upd_coef": -2.485402510353172e-07,
+        "upd_t": -1.212809742744599,
+        "upd_p": 0.22520256962256746,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1010,11 +1226,11 @@ var tableData = {
         "orig_coef": -0.0001,
         "orig_t": -0.27,
         "orig_stars": "",
-        "upd_coef": -1.2084441837160283e-07,
-        "upd_t": -1.6836343406052776,
-        "upd_p": 0.09225235779660863,
-        "upd_stars": "*",
-        "color_class": "match-sig"
+        "upd_coef": -1.9359495323574938e-08,
+        "upd_t": -1.1916714896796687,
+        "upd_p": 0.2333900813218598,
+        "upd_stars": "",
+        "color_class": "match-insig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1022,11 +1238,11 @@ var tableData = {
         "orig_coef": -0.22,
         "orig_t": -0.48,
         "orig_stars": "",
-        "upd_coef": -0.4313190855779775,
-        "upd_t": -0.7939630753761526,
-        "upd_p": 0.42721692771583697,
+        "upd_coef": 0.06425975140753493,
+        "upd_t": 0.188182991685052,
+        "upd_p": 0.850733204965433,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Special Districts (per 1K pop)",
@@ -1034,9 +1250,9 @@ var tableData = {
         "orig_coef": -0.22,
         "orig_t": -1.22,
         "orig_stars": "",
-        "upd_coef": -0.2633084664060602,
-        "upd_t": -0.48607480154810945,
-        "upd_p": 0.6269141320567087,
+        "upd_coef": -0.3635002503033672,
+        "upd_t": -1.2726264873678221,
+        "upd_p": 0.20315061489230257,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1046,9 +1262,9 @@ var tableData = {
         "orig_coef": 0.17,
         "orig_t": 2.73,
         "orig_stars": "***",
-        "upd_coef": 0.05747795104581105,
-        "upd_t": 0.6216808010523792,
-        "upd_p": 0.5341517783475003,
+        "upd_coef": 0.06992247285341331,
+        "upd_t": 0.979046292650474,
+        "upd_p": 0.32755710670042293,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1058,9 +1274,9 @@ var tableData = {
         "orig_coef": 0.0005,
         "orig_t": 3.59,
         "orig_stars": "***",
-        "upd_coef": 0.0003988122970617476,
-        "upd_t": 7.534675943307035,
-        "upd_p": 4.8954902650456077e-14,
+        "upd_coef": 0.0003233202041389297,
+        "upd_t": 8.073425076375894,
+        "upd_p": 6.835312654669576e-16,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1070,9 +1286,9 @@ var tableData = {
         "orig_coef": 0.0005,
         "orig_t": 3.07,
         "orig_stars": "***",
-        "upd_coef": 0.00026818488226185936,
-        "upd_t": 6.299034823433242,
-        "upd_p": 2.995047061525617e-10,
+        "upd_coef": 0.00029280208954981336,
+        "upd_t": 8.006805864052474,
+        "upd_p": 1.1772611248528367e-15,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -1080,8 +1296,8 @@ var tableData = {
   },
   "housing_community_dev": {
     "label": "Housing & Community Dev.",
-    "r_squared": 0.3378919570657264,
-    "n_obs": 677,
+    "r_squared": 0.3274841475019601,
+    "n_obs": 1075,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1089,11 +1305,11 @@ var tableData = {
         "orig_coef": 0.01,
         "orig_t": 0.31,
         "orig_stars": "",
-        "upd_coef": 0.0084014685438079,
-        "upd_t": 1.8841354607427372,
-        "upd_p": 0.059546654707789,
-        "upd_stars": "*",
-        "color_class": "match-sig"
+        "upd_coef": -0.013915069149353917,
+        "upd_t": -2.9434434900163198,
+        "upd_p": 0.003245830741930243,
+        "upd_stars": "***",
+        "color_class": "flipped"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -1101,9 +1317,9 @@ var tableData = {
         "orig_coef": 0.01,
         "orig_t": 2.19,
         "orig_stars": "**",
-        "upd_coef": 1.735438296692213e-06,
-        "upd_t": 5.102934563037112,
-        "upd_p": 3.344266641885277e-07,
+        "upd_coef": 1.875215757299213e-06,
+        "upd_t": 6.4177671888350325,
+        "upd_p": 1.3828751586101038e-10,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1113,11 +1329,11 @@ var tableData = {
         "orig_coef": -0.001,
         "orig_t": -1.63,
         "orig_stars": "",
-        "upd_coef": -3.124279373338642e-07,
-        "upd_t": -3.417801837781907,
-        "upd_p": 0.0006312905176397993,
+        "upd_coef": 1.7197757482484095e-07,
+        "upd_t": 2.785063802535653,
+        "upd_p": 0.0053517191411956155,
         "upd_stars": "***",
-        "color_class": "match-sig"
+        "color_class": "flipped"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1125,11 +1341,11 @@ var tableData = {
         "orig_coef": 0.53,
         "orig_t": 0.85,
         "orig_stars": "",
-        "upd_coef": 0.9343152240074093,
-        "upd_t": 1.2589314508701341,
-        "upd_p": 0.2080550926783017,
+        "upd_coef": -0.13538697977299174,
+        "upd_t": -0.2060606360476815,
+        "upd_p": 0.8367435467597097,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Special Districts (per 1K pop)",
@@ -1137,9 +1353,9 @@ var tableData = {
         "orig_coef": -0.93,
         "orig_t": -3.45,
         "orig_stars": "***",
-        "upd_coef": -2.1782589398629018,
-        "upd_t": -3.785900162088248,
-        "upd_p": 0.0001531531593342661,
+        "upd_coef": -1.3227241089344788,
+        "upd_t": -3.2389807046985726,
+        "upd_p": 0.0011995768844355386,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1149,9 +1365,9 @@ var tableData = {
         "orig_coef": 0.19,
         "orig_t": 2.01,
         "orig_stars": "**",
-        "upd_coef": 0.047090431928072454,
-        "upd_t": 0.3820371662915911,
-        "upd_p": 0.7024337970181905,
+        "upd_coef": 0.011171732670866227,
+        "upd_t": 0.11669658475172998,
+        "upd_p": 0.9071004967584534,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1161,9 +1377,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 4.27,
         "orig_stars": "***",
-        "upd_coef": 0.0004696632551120497,
-        "upd_t": 7.747758700479905,
-        "upd_p": 9.352865215497528e-15,
+        "upd_coef": 0.0003184113264398155,
+        "upd_t": 7.079660861666839,
+        "upd_p": 1.4450766846100545e-12,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1173,9 +1389,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 4.15,
         "orig_stars": "***",
-        "upd_coef": 0.00030018580604142535,
-        "upd_t": 4.37171174763123,
-        "upd_p": 1.2327621176892487e-05,
+        "upd_coef": 0.0003648716796040107,
+        "upd_t": 6.641307661343022,
+        "upd_p": 3.109122826526235e-11,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -1183,8 +1399,8 @@ var tableData = {
   },
   "police_protection": {
     "label": "Police Protection",
-    "r_squared": 0.5451991139912287,
-    "n_obs": 722,
+    "r_squared": 0.5432545967446076,
+    "n_obs": 1146,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1192,11 +1408,11 @@ var tableData = {
         "orig_coef": -0.02,
         "orig_t": -1.87,
         "orig_stars": "*",
-        "upd_coef": 0.00021153621304090785,
-        "upd_t": 0.10787657988968653,
-        "upd_p": 0.9140935952285444,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": -0.0017197065294083224,
+        "upd_t": -5.47170547153624,
+        "upd_p": 4.4572516214471994e-08,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -1204,9 +1420,9 @@ var tableData = {
         "orig_coef": 0.004,
         "orig_t": 3.56,
         "orig_stars": "***",
-        "upd_coef": 2.628172089378986e-07,
-        "upd_t": 2.581770018206892,
-        "upd_p": 0.009829506388226395,
+        "upd_coef": 3.841292796807891e-07,
+        "upd_t": 5.206037934180141,
+        "upd_p": 1.9291522529583007e-07,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1216,11 +1432,11 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.68,
         "orig_stars": "",
-        "upd_coef": -1.5021104589084753e-08,
-        "upd_t": -0.40436773444791396,
-        "upd_p": 0.6859423232138783,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": 2.047530408543368e-08,
+        "upd_t": 3.0704426957792874,
+        "upd_p": 0.0021374169789963133,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1228,10 +1444,10 @@ var tableData = {
         "orig_coef": -0.81,
         "orig_t": -3.79,
         "orig_stars": "***",
-        "upd_coef": -0.9437101061135472,
-        "upd_t": -2.7851823663441673,
-        "upd_p": 0.005349762548308512,
-        "upd_stars": "***",
+        "upd_coef": -0.4128754974395596,
+        "upd_t": -2.5018500925383793,
+        "upd_p": 0.012354622493060642,
+        "upd_stars": "**",
         "color_class": "match-sig"
       },
       {
@@ -1240,11 +1456,11 @@ var tableData = {
         "orig_coef": -0.2,
         "orig_t": -2.67,
         "orig_stars": "***",
-        "upd_coef": -0.12298299881219088,
-        "upd_t": -0.8854046051717903,
-        "upd_p": 0.37593844953196975,
+        "upd_coef": 0.031102693723904437,
+        "upd_t": 0.47407589682493695,
+        "upd_p": 0.6354457859421223,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Central City (dummy)",
@@ -1252,11 +1468,11 @@ var tableData = {
         "orig_coef": 0.09,
         "orig_t": 3.39,
         "orig_stars": "***",
-        "upd_coef": 0.04058657953524533,
-        "upd_t": 1.1667987237976256,
-        "upd_p": 0.24329166252474754,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": 0.07172673666821482,
+        "upd_t": 2.878650752208847,
+        "upd_p": 0.003993803486666808,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Local Tax Revenue (per cap)",
@@ -1264,9 +1480,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 6.7,
         "orig_stars": "***",
-        "upd_coef": 0.0002522135722266482,
-        "upd_t": 10.299012966060989,
-        "upd_p": 7.118796076965124e-25,
+        "upd_coef": 0.00024005494698977386,
+        "upd_t": 13.737755460927099,
+        "upd_p": 6.031688036490163e-43,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1276,9 +1492,9 @@ var tableData = {
         "orig_coef": 0.0002,
         "orig_t": 2.97,
         "orig_stars": "***",
-        "upd_coef": 5.384102169032281e-05,
-        "upd_t": 2.990825648858311,
-        "upd_p": 0.002782242972568581,
+        "upd_coef": 5.7101797594425857e-05,
+        "upd_t": 4.135261137607529,
+        "upd_p": 3.5455122916218374e-05,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -1286,8 +1502,8 @@ var tableData = {
   },
   "fire_protection": {
     "label": "Fire Protection",
-    "r_squared": 0.4942296082946499,
-    "n_obs": 718,
+    "r_squared": 0.4937349923049793,
+    "n_obs": 1141,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1295,11 +1511,11 @@ var tableData = {
         "orig_coef": -0.02,
         "orig_t": -0.78,
         "orig_stars": "",
-        "upd_coef": -0.0004744722604498146,
-        "upd_t": -0.11727675987394898,
-        "upd_p": 0.9066407408634478,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": -0.004147491799542703,
+        "upd_t": -3.8328871067939723,
+        "upd_p": 0.0001266480832891725,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -1307,9 +1523,9 @@ var tableData = {
         "orig_coef": 0.004,
         "orig_t": 2.5,
         "orig_stars": "**",
-        "upd_coef": 4.804129286343182e-07,
-        "upd_t": 2.48645950853458,
-        "upd_p": 0.01290212512119924,
+        "upd_coef": 3.9816416155453084e-07,
+        "upd_t": 1.9882476736472805,
+        "upd_p": 0.04678430478166776,
         "upd_stars": "**",
         "color_class": "match-sig"
       },
@@ -1319,11 +1535,11 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.36,
         "orig_stars": "",
-        "upd_coef": -5.462851507160874e-08,
-        "upd_t": -0.8377282920728311,
-        "upd_p": 0.40218331998891577,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": 4.7445215033474303e-08,
+        "upd_t": 2.056634949612838,
+        "upd_p": 0.039721353744048844,
+        "upd_stars": "**",
+        "color_class": "match-sig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1331,9 +1547,9 @@ var tableData = {
         "orig_coef": -2.55,
         "orig_t": -5.42,
         "orig_stars": "***",
-        "upd_coef": -2.888832500998226,
-        "upd_t": -5.82929061024435,
-        "upd_p": 5.5663492989244606e-09,
+        "upd_coef": -2.7117135131817385,
+        "upd_t": -6.607698941301581,
+        "upd_p": 3.903394544971139e-11,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1343,9 +1559,9 @@ var tableData = {
         "orig_coef": -0.32,
         "orig_t": -1.75,
         "orig_stars": "*",
-        "upd_coef": -0.23143605381993154,
-        "upd_t": -0.9266374648417124,
-        "upd_p": 0.35411479609711494,
+        "upd_coef": -0.50863404787549,
+        "upd_t": -1.6329521243699474,
+        "upd_p": 0.10247906615646463,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1355,9 +1571,9 @@ var tableData = {
         "orig_coef": 0.23,
         "orig_t": 3.97,
         "orig_stars": "***",
-        "upd_coef": 0.24427695838554708,
-        "upd_t": 3.217342778105991,
-        "upd_p": 0.001293839175308736,
+        "upd_coef": 0.2742773380013464,
+        "upd_t": 4.295401605972241,
+        "upd_p": 1.7437736712353586e-05,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1367,9 +1583,9 @@ var tableData = {
         "orig_coef": 0.0004,
         "orig_t": 4.83,
         "orig_stars": "***",
-        "upd_coef": 0.00038127407677042343,
-        "upd_t": 9.217127939964167,
-        "upd_p": 3.0516432480447136e-20,
+        "upd_coef": 0.0003683038410291043,
+        "upd_t": 9.830537064601469,
+        "upd_p": 8.317401929637388e-23,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1379,18 +1595,18 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.52,
         "orig_stars": "",
-        "upd_coef": 1.5966812568959414e-05,
-        "upd_t": 0.5157494609213018,
-        "upd_p": 0.6060294047064398,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": 4.7736041649607325e-05,
+        "upd_t": 1.6672154338191527,
+        "upd_p": 0.09547157489197095,
+        "upd_stars": "*",
+        "color_class": "match-sig"
       }
     ]
   },
   "parks_recreation": {
     "label": "Parks & Recreation",
-    "r_squared": 0.5299684112684219,
-    "n_obs": 724,
+    "r_squared": 0.5793226784924577,
+    "n_obs": 1148,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1398,11 +1614,11 @@ var tableData = {
         "orig_coef": -0.005,
         "orig_t": -0.28,
         "orig_stars": "",
-        "upd_coef": 0.0020844165882918948,
-        "upd_t": 0.5460297835607757,
-        "upd_p": 0.5850454643694096,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": -0.004276358338009952,
+        "upd_t": -3.5734887707165828,
+        "upd_p": 0.00035225635635214637,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -1410,10 +1626,10 @@ var tableData = {
         "orig_coef": 0.005,
         "orig_t": 3.14,
         "orig_stars": "***",
-        "upd_coef": 6.697364061755437e-07,
-        "upd_t": 2.1314017290367286,
-        "upd_p": 0.03305606056009309,
-        "upd_stars": "**",
+        "upd_coef": 7.336451203904323e-07,
+        "upd_t": 3.089939178745157,
+        "upd_p": 0.0020019748671577372,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -1422,11 +1638,11 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.42,
         "orig_stars": "",
-        "upd_coef": -3.7214372948258206e-08,
-        "upd_t": -0.5396367518047347,
-        "upd_p": 0.589447566030106,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": 6.276101941414684e-08,
+        "upd_t": 3.1770817005463394,
+        "upd_p": 0.001487651209163954,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1434,9 +1650,9 @@ var tableData = {
         "orig_coef": -2.66,
         "orig_t": -5.59,
         "orig_stars": "***",
-        "upd_coef": -3.29786177495225,
-        "upd_t": -3.956786684709282,
-        "upd_p": 7.596470847554786e-05,
+        "upd_coef": -2.941959641621017,
+        "upd_t": -6.652726287299205,
+        "upd_p": 2.877129685433244e-11,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1446,11 +1662,11 @@ var tableData = {
         "orig_coef": -0.37,
         "orig_t": -2.11,
         "orig_stars": "**",
-        "upd_coef": -0.36780043094768416,
-        "upd_t": -1.469417412183305,
-        "upd_p": 0.1417196073836115,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": -0.5116339711612918,
+        "upd_t": -3.2919841101104783,
+        "upd_p": 0.0009948323242159926,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Central City (dummy)",
@@ -1458,9 +1674,9 @@ var tableData = {
         "orig_coef": 0.2,
         "orig_t": 3.54,
         "orig_stars": "***",
-        "upd_coef": 0.28267507329981373,
-        "upd_t": 3.4424015416265794,
-        "upd_p": 0.000576573708769123,
+        "upd_coef": 0.27667972795851425,
+        "upd_t": 4.703729440874546,
+        "upd_p": 2.554517223453737e-06,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1470,9 +1686,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 7.16,
         "orig_stars": "***",
-        "upd_coef": 0.0005473548400426034,
-        "upd_t": 10.089232394138882,
-        "upd_p": 6.164970861202696e-24,
+        "upd_coef": 0.000502649687112574,
+        "upd_t": 11.740242845374022,
+        "upd_p": 7.925853893951216e-32,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1482,18 +1698,18 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.49,
         "orig_stars": "",
-        "upd_coef": 5.789980913579008e-05,
-        "upd_t": 1.6278486645392718,
-        "upd_p": 0.103556978797978,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": 7.914061463279569e-05,
+        "upd_t": 2.7957395378208973,
+        "upd_p": 0.005178111321003449,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       }
     ]
   },
   "education": {
     "label": "Education",
-    "r_squared": 0.6519072203619094,
-    "n_obs": 722,
+    "r_squared": 0.5738811383578322,
+    "n_obs": 1145,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1501,10 +1717,10 @@ var tableData = {
         "orig_coef": -0.04,
         "orig_t": -4.48,
         "orig_stars": "***",
-        "upd_coef": 0.003916885727247079,
-        "upd_t": 2.1716551272219666,
-        "upd_p": 0.029881685552836715,
-        "upd_stars": "**",
+        "upd_coef": 0.0002279464339978261,
+        "upd_t": 0.4492310350492607,
+        "upd_p": 0.6532650016600758,
+        "upd_stars": "",
         "color_class": "flipped"
       },
       {
@@ -1513,9 +1729,9 @@ var tableData = {
         "orig_coef": 0.003,
         "orig_t": 3.36,
         "orig_stars": "***",
-        "upd_coef": 6.618221164118134e-10,
-        "upd_t": 0.008768185517335205,
-        "upd_p": 0.9930040897917634,
+        "upd_coef": 1.9006713835616264e-08,
+        "upd_t": 0.28801728140014765,
+        "upd_p": 0.773333510281502,
         "upd_stars": "",
         "color_class": "match-insig"
       },
@@ -1525,10 +1741,10 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.71,
         "orig_stars": "",
-        "upd_coef": -7.321355022440859e-08,
-        "upd_t": -1.9594389619613723,
-        "upd_p": 0.05006140154615586,
-        "upd_stars": "*",
+        "upd_coef": -4.077807229542554e-09,
+        "upd_t": -0.4730236129139343,
+        "upd_p": 0.6361963328570346,
+        "upd_stars": "",
         "color_class": "flipped"
       },
       {
@@ -1537,11 +1753,11 @@ var tableData = {
         "orig_coef": 0.23,
         "orig_t": 1.35,
         "orig_stars": "",
-        "upd_coef": 0.1247397868237008,
-        "upd_t": 0.9749525370175183,
-        "upd_p": 0.3295838039221354,
+        "upd_coef": -0.022155562050458433,
+        "upd_t": -0.26674288853902794,
+        "upd_p": 0.7896671296348765,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Special Districts (per 1K pop)",
@@ -1549,11 +1765,11 @@ var tableData = {
         "orig_coef": 0.03,
         "orig_t": 0.51,
         "orig_stars": "",
-        "upd_coef": 0.10187792990569089,
-        "upd_t": 1.4390632354175277,
-        "upd_p": 0.15013260723526933,
-        "upd_stars": "",
-        "color_class": "match-insig"
+        "upd_coef": 0.17589851415961022,
+        "upd_t": 4.011478605045564,
+        "upd_p": 6.033964603841142e-05,
+        "upd_stars": "***",
+        "color_class": "match-sig"
       },
       {
         "variable": "Central City (dummy)",
@@ -1561,9 +1777,9 @@ var tableData = {
         "orig_coef": -0.07,
         "orig_t": -3.39,
         "orig_stars": "***",
-        "upd_coef": -0.03853490759961786,
-        "upd_t": -2.0726219333023117,
-        "upd_p": 0.03820747817743227,
+        "upd_coef": -0.03360379078544458,
+        "upd_t": -2.388289251396957,
+        "upd_p": 0.016927013510987073,
         "upd_stars": "**",
         "color_class": "match-sig"
       },
@@ -1573,9 +1789,9 @@ var tableData = {
         "orig_coef": 6e-05,
         "orig_t": 1.47,
         "orig_stars": "",
-        "upd_coef": 4.575709150259294e-05,
-        "upd_t": 2.6622891499930215,
-        "upd_p": 0.007761117663487622,
+        "upd_coef": 4.37439831969676e-05,
+        "upd_t": 2.6902340917218064,
+        "upd_p": 0.007140191299062026,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1585,9 +1801,9 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 3.26,
         "orig_stars": "***",
-        "upd_coef": 9.710747789018573e-05,
-        "upd_t": 5.182804530184527,
-        "upd_p": 2.1857407659245676e-07,
+        "upd_coef": 0.00011595653769461045,
+        "upd_t": 7.269793220082814,
+        "upd_p": 3.600381972884518e-13,
         "upd_stars": "***",
         "color_class": "match-sig"
       }
@@ -1595,8 +1811,8 @@ var tableData = {
   },
   "libraries": {
     "label": "Libraries",
-    "r_squared": 0.4278678348353875,
-    "n_obs": 706,
+    "r_squared": 0.42474546469590413,
+    "n_obs": 1121,
     "rows": [
       {
         "variable": "Density (pop+emp/acre)",
@@ -1604,11 +1820,11 @@ var tableData = {
         "orig_coef": -0.01,
         "orig_t": -0.49,
         "orig_stars": "",
-        "upd_coef": 0.0030266815743417554,
-        "upd_t": 1.505911389207943,
-        "upd_p": 0.1320899224365119,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": -0.00125575534828947,
+        "upd_t": -1.7159360819553888,
+        "upd_p": 0.08617374181727867,
+        "upd_stars": "*",
+        "color_class": "match-sig"
       },
       {
         "variable": "Urbanized Land (acres)",
@@ -1616,10 +1832,10 @@ var tableData = {
         "orig_coef": 0.005,
         "orig_t": 3.64,
         "orig_stars": "***",
-        "upd_coef": 3.7114200626672707e-07,
-        "upd_t": 1.8549502831259364,
-        "upd_p": 0.06360332651948433,
-        "upd_stars": "*",
+        "upd_coef": 5.336604812913022e-07,
+        "upd_t": 3.013017328916517,
+        "upd_p": 0.002586641469117928,
+        "upd_stars": "***",
         "color_class": "match-sig"
       },
       {
@@ -1628,11 +1844,11 @@ var tableData = {
         "orig_coef": 0.0001,
         "orig_t": 0.7,
         "orig_stars": "",
-        "upd_coef": -1.2383044870383938e-08,
-        "upd_t": -0.3687476845390487,
-        "upd_p": 0.7123158024070223,
-        "upd_stars": "",
-        "color_class": "flipped"
+        "upd_coef": 2.4056729476411466e-08,
+        "upd_t": 1.9444607841206423,
+        "upd_p": 0.05183991004815147,
+        "upd_stars": "*",
+        "color_class": "match-sig"
       },
       {
         "variable": "Municipal Govts (per 1K pop)",
@@ -1640,9 +1856,9 @@ var tableData = {
         "orig_coef": -1.68,
         "orig_t": -4.41,
         "orig_stars": "***",
-        "upd_coef": -1.7480839014510905,
-        "upd_t": -3.6322012185742283,
-        "upd_p": 0.0002810138574358315,
+        "upd_coef": -1.2429162673836003,
+        "upd_t": -2.971200060887864,
+        "upd_p": 0.002966384731319713,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1652,11 +1868,11 @@ var tableData = {
         "orig_coef": -0.16,
         "orig_t": -1.08,
         "orig_stars": "",
-        "upd_coef": -0.14498408557762754,
-        "upd_t": -0.4519682090299637,
-        "upd_p": 0.6512918849416804,
+        "upd_coef": 0.1568494218778418,
+        "upd_t": 0.6380472905376203,
+        "upd_p": 0.5234428964980133,
         "upd_stars": "",
-        "color_class": "match-insig"
+        "color_class": "flipped"
       },
       {
         "variable": "Central City (dummy)",
@@ -1664,9 +1880,9 @@ var tableData = {
         "orig_coef": 0.26,
         "orig_t": 5.11,
         "orig_stars": "***",
-        "upd_coef": 0.21983022858210502,
-        "upd_t": 2.6172259633322548,
-        "upd_p": 0.008864763622264564,
+        "upd_coef": 0.2585743331131295,
+        "upd_t": 3.8722654169074398,
+        "upd_p": 0.00010782843796549868,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1676,9 +1892,9 @@ var tableData = {
         "orig_coef": 0.001,
         "orig_t": 7.22,
         "orig_stars": "***",
-        "upd_coef": 0.00043946457862970435,
-        "upd_t": 10.430603714455378,
-        "upd_p": 1.7974261386368717e-25,
+        "upd_coef": 0.0004489057408981181,
+        "upd_t": 13.978116511901096,
+        "upd_p": 2.1202520860614858e-44,
         "upd_stars": "***",
         "color_class": "match-sig"
       },
@@ -1688,9 +1904,9 @@ var tableData = {
         "orig_coef": 6e-05,
         "orig_t": 0.42,
         "orig_stars": "",
-        "upd_coef": 1.0906188258393209e-05,
-        "upd_t": 0.32259683445845994,
-        "upd_p": 0.7470005913992555,
+        "upd_coef": 1.7872800984827026e-05,
+        "upd_t": 0.6811124067480022,
+        "upd_p": 0.4958003672132567,
         "upd_stars": "",
         "color_class": "match-insig"
       }
@@ -1727,34 +1943,1765 @@ var chartData = {
     -0.01
   ],
   "updated": [
-    0.0020329719010661147,
-    0.003946587655803085,
-    0.005023747028195172,
-    0.10518875442390496,
-    -0.005697561782093737,
-    0.004517981502094407,
-    0.0084014685438079,
-    0.00021153621304090785,
-    -0.0004744722604498146,
-    0.0020844165882918948,
-    0.003916885727247079,
-    0.0030266815743417554
+    -0.0005982470482805962,
+    -0.0016033586039314106,
+    0.0059841063796499845,
+    0.030698585642954346,
+    -0.002033887066102003,
+    0.001097869727316267,
+    -0.013915069149353917,
+    -0.0017197065294083224,
+    -0.004147491799542703,
+    -0.004276358338009952,
+    0.0002279464339978261,
+    -0.00125575534828947
   ],
   "errors": [
-    0.003014934022291295,
-    0.006584726019070329,
-    0.00594073652755157,
-    0.04809241906728042,
-    0.007600038232195068,
-    0.009309130164677345,
-    0.008739752894079147,
-    0.003843382669196189,
-    0.007929666811064521,
-    0.007482112947044734,
-    0.0035351359104725806,
-    0.003939339278674307
+    0.0007904853143441429,
+    0.003402704257706507,
+    0.002438883764365608,
+    0.02286054687754333,
+    0.00210994747712389,
+    0.0017337551957807697,
+    0.009265860080290672,
+    0.0006160099104701943,
+    0.002120877474500753,
+    0.0023455124334471468,
+    0.0009945328256021932,
+    0.0014343660632408976
   ]
 };
+var specLadderData = {
+  "total_direct": {
+    "label": "Total Direct",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0005982470482805962,
+        "density_se": 0.00040330883384905253,
+        "density_p": 0.1379821755294769,
+        "n_obs": 1148,
+        "r_squared": 0.6822930511773838
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.000989019632850259,
+        "density_se": 0.0013866911493448666,
+        "density_p": 0.47570794953127493,
+        "n_obs": 1148,
+        "r_squared": 0.9501904627053438
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.001101043007055321,
+        "density_se": 0.0014922766557662803,
+        "density_p": 0.4606191769545782,
+        "n_obs": 1148,
+        "r_squared": 0.9502425290665467
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.0011008524763963835,
+        "density_se": 0.0014919373958271758,
+        "density_p": 0.4605948235063164,
+        "n_obs": 1148,
+        "r_squared": 0.9502437760122999
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.00021639611029056552,
+        "density_se": 0.0011729241185763227,
+        "density_p": 0.8536268378855183,
+        "n_obs": 1148,
+        "r_squared": 0.9413728452247482
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0009116708158441915,
+        "density_se": 0.000374927154350839,
+        "density_p": 0.01503252529531035,
+        "n_obs": 1148,
+        "r_squared": 0.6904128823730895
+      }
+    ]
+  },
+  "capital_facilities": {
+    "label": "Capital Facilities",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0016033586039314106,
+        "density_se": 0.001736073600870667,
+        "density_p": 0.3557183073687007,
+        "n_obs": 1148,
+        "r_squared": 0.5109181496761782
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.005160385482812842,
+        "density_se": 0.007113275223197415,
+        "density_p": 0.4681708378482796,
+        "n_obs": 1148,
+        "r_squared": 0.7589560708225166
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0053647774827555,
+        "density_se": 0.007406525810340706,
+        "density_p": 0.4688624471773769,
+        "n_obs": 1148,
+        "r_squared": 0.7596008888027543
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.00531888337751351,
+        "density_se": 0.007352686825529988,
+        "density_p": 0.4694383706296711,
+        "n_obs": 1148,
+        "r_squared": 0.7597483388118913
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.009400968265233543,
+        "density_se": 0.005331677931558424,
+        "density_p": 0.07786190243029903,
+        "n_obs": 1148,
+        "r_squared": 0.749359648698527
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0015745396774454433,
+        "density_se": 0.001722940830084458,
+        "density_p": 0.3607864580341784,
+        "n_obs": 1148,
+        "r_squared": 0.516416108529768
+      }
+    ]
+  },
+  "roadways": {
+    "label": "Roadways",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.0059841063796499845,
+        "density_se": 0.0012443284512069427,
+        "density_p": 1.5160743578294513e-06,
+        "n_obs": 1142,
+        "r_squared": 0.5982514790869917
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0044647760679948426,
+        "density_se": 0.010840360623076112,
+        "density_p": 0.6804376359235804,
+        "n_obs": 1142,
+        "r_squared": 0.8667641612328685
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0025098384946910177,
+        "density_se": 0.010546424101530238,
+        "density_p": 0.8118965705011941,
+        "n_obs": 1142,
+        "r_squared": 0.866906287554156
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0017584979449978173,
+        "density_se": 0.00430493933691862,
+        "density_p": 0.6829185274241836,
+        "n_obs": 1148,
+        "r_squared": 0.8802278311103594
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.008264588367574294,
+        "density_se": 0.007124140833614113,
+        "density_p": 0.24601537506543203,
+        "n_obs": 1142,
+        "r_squared": 0.8630482798536466
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.006188862060959794,
+        "density_se": 0.001240676112326431,
+        "density_p": 6.091358539739433e-07,
+        "n_obs": 1142,
+        "r_squared": 0.6005031162623307
+      }
+    ]
+  },
+  "other_transportation": {
+    "label": "Other Transportation",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.030698585642954346,
+        "density_se": 0.01166354432527721,
+        "density_p": 0.008488092870852728,
+        "n_obs": 943,
+        "r_squared": 0.44048947949512196
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.011136403931900081,
+        "density_se": 0.017745531074038295,
+        "density_p": 0.5302915378789368,
+        "n_obs": 943,
+        "r_squared": 0.9154012118959076
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.009475346012723762,
+        "density_se": 0.01730945882073819,
+        "density_p": 0.5840980723335312,
+        "n_obs": 943,
+        "r_squared": 0.9157200974475143
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.0009234574644142145,
+        "density_se": 0.004093677591437952,
+        "density_p": 0.8215270196225666,
+        "n_obs": 1147,
+        "r_squared": 0.9369332856230166
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.023583505006160157,
+        "density_se": 0.012690633220299107,
+        "density_p": 0.06312081772226735,
+        "n_obs": 943,
+        "r_squared": 0.9150466884201932
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.022501278685547646,
+        "density_se": 0.011295792548162667,
+        "density_p": 0.046370475769966696,
+        "n_obs": 943,
+        "r_squared": 0.4865654780866433
+      }
+    ]
+  },
+  "sewerage": {
+    "label": "Sewerage",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.002033887066102003,
+        "density_se": 0.0010765038148591276,
+        "density_p": 0.05884561967577245,
+        "n_obs": 1137,
+        "r_squared": 0.4494529052411933
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.008386148126752178,
+        "density_se": 0.009215022804116782,
+        "density_p": 0.3627951902389165,
+        "n_obs": 1137,
+        "r_squared": 0.7944147477408159
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.007598968628708399,
+        "density_se": 0.008128766755817012,
+        "density_p": 0.3498788583614988,
+        "n_obs": 1137,
+        "r_squared": 0.7948816697264932
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.006942880468014726,
+        "density_se": 0.0065963827883585,
+        "density_p": 0.2925571705856389,
+        "n_obs": 1148,
+        "r_squared": 0.7925556173374182
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": 0.0029283813244823775,
+        "density_se": 0.008216823161105087,
+        "density_p": 0.7215496364830308,
+        "n_obs": 1137,
+        "r_squared": 0.7859008626916762
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.002091860804543697,
+        "density_se": 0.0010933377368593522,
+        "density_p": 0.05571226593013487,
+        "n_obs": 1137,
+        "r_squared": 0.4496170495382126
+      }
+    ]
+  },
+  "trash_collection": {
+    "label": "Trash Collection",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.001097869727316267,
+        "density_se": 0.0008845689774391682,
+        "density_p": 0.21455579441328043,
+        "n_obs": 1129,
+        "r_squared": 0.3596556843242018
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.010555825451059514,
+        "density_se": 0.007952138968210067,
+        "density_p": 0.1843699062253672,
+        "n_obs": 1129,
+        "r_squared": 0.9006704222748675
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.00783921358158158,
+        "density_se": 0.004805589864605526,
+        "density_p": 0.10283340436312938,
+        "n_obs": 1129,
+        "r_squared": 0.9017048575415413
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.007212068218458743,
+        "density_se": 0.003949692718227464,
+        "density_p": 0.06785295760961163,
+        "n_obs": 1148,
+        "r_squared": 0.91426591656853
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": 0.006751854961300388,
+        "density_se": 0.0051120572542120105,
+        "density_p": 0.1865778632068409,
+        "n_obs": 1129,
+        "r_squared": 0.900096249878153
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0006923527772685021,
+        "density_se": 0.0007998007866820424,
+        "density_p": 0.38667854271128344,
+        "n_obs": 1129,
+        "r_squared": 0.3906333503044178
+      }
+    ]
+  },
+  "housing_community_dev": {
+    "label": "Housing & Community Dev.",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.013915069149353917,
+        "density_se": 0.004727479632801364,
+        "density_p": 0.003245830741930243,
+        "n_obs": 1075,
+        "r_squared": 0.3274841475019601
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.011757677522450218,
+        "density_se": 0.007922067575245781,
+        "density_p": 0.13776441267168432,
+        "n_obs": 1075,
+        "r_squared": 0.8459290998677802
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.01207660550012023,
+        "density_se": 0.008912428567221437,
+        "density_p": 0.17540809135390678,
+        "n_obs": 1075,
+        "r_squared": 0.8463650630698947
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.00016020018095671933,
+        "density_se": 0.010354314210842203,
+        "density_p": 0.9876557588445698,
+        "n_obs": 1148,
+        "r_squared": 0.8757004152023496
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.016159511295818975,
+        "density_se": 0.011509098665900117,
+        "density_p": 0.1602997876573603,
+        "n_obs": 1075,
+        "r_squared": 0.8444882398202643
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.018692286255640532,
+        "density_se": 0.003670776645283942,
+        "density_p": 3.539541219396005e-07,
+        "n_obs": 1075,
+        "r_squared": 0.4322362357272529
+      }
+    ]
+  },
+  "police_protection": {
+    "label": "Police Protection",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0017197065294083224,
+        "density_se": 0.00031429077064805834,
+        "density_p": 4.4572516214471994e-08,
+        "n_obs": 1146,
+        "r_squared": 0.5432545967446076
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.0012396038431225428,
+        "density_se": 0.0026468868578178165,
+        "density_p": 0.6395520429797886,
+        "n_obs": 1146,
+        "r_squared": 0.8596597548964614
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.0013925563424271384,
+        "density_se": 0.0024698884372418087,
+        "density_p": 0.5728810913530786,
+        "n_obs": 1146,
+        "r_squared": 0.8599547480970362
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0005783969108937685,
+        "density_se": 0.005393444907781264,
+        "density_p": 0.9145980124227595,
+        "n_obs": 1148,
+        "r_squared": 0.8516366993916993
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.0010304054810590796,
+        "density_se": 0.003052967073390865,
+        "density_p": 0.7357328295193323,
+        "n_obs": 1146,
+        "r_squared": 0.8507802738920196
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0021147302317609086,
+        "density_se": 0.0003414546374954903,
+        "density_p": 5.891828378317282e-10,
+        "n_obs": 1146,
+        "r_squared": 0.5552238073405165
+      }
+    ]
+  },
+  "fire_protection": {
+    "label": "Fire Protection",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.004147491799542703,
+        "density_se": 0.0010820803441330374,
+        "density_p": 0.0001266480832891725,
+        "n_obs": 1141,
+        "r_squared": 0.4937349923049793
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0071966867827708905,
+        "density_se": 0.004702305848577973,
+        "density_p": 0.12590312953383576,
+        "n_obs": 1141,
+        "r_squared": 0.8991944055954759
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.00577604888096845,
+        "density_se": 0.006993451894321729,
+        "density_p": 0.40884808795930305,
+        "n_obs": 1141,
+        "r_squared": 0.9002695917650156
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.006632054568917259,
+        "density_se": 0.005903175156722045,
+        "density_p": 0.2612369011442369,
+        "n_obs": 1148,
+        "r_squared": 0.8891192281872305
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.009226594827052407,
+        "density_se": 0.006020839723814655,
+        "density_p": 0.1254131066444041,
+        "n_obs": 1141,
+        "r_squared": 0.8963365214787669
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.004550343411077892,
+        "density_se": 0.0010461462128327171,
+        "density_p": 1.363707167405735e-05,
+        "n_obs": 1141,
+        "r_squared": 0.49821577396110195
+      }
+    ]
+  },
+  "parks_recreation": {
+    "label": "Parks & Recreation",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.004276358338009952,
+        "density_se": 0.0011966900170648708,
+        "density_p": 0.00035225635635214637,
+        "n_obs": 1148,
+        "r_squared": 0.5793226784924577
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.01416605579039499,
+        "density_se": 0.005268759830754612,
+        "density_p": 0.0071733248318404,
+        "n_obs": 1148,
+        "r_squared": 0.877962531383024
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.012402868863459308,
+        "density_se": 0.004307324179505022,
+        "density_p": 0.003983271524752933,
+        "n_obs": 1148,
+        "r_squared": 0.8792980119651
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.01183299529147297,
+        "density_se": 0.0040004865359386035,
+        "density_p": 0.003097535993043848,
+        "n_obs": 1148,
+        "r_squared": 0.8903537761348305
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": 0.008653361420073951,
+        "density_se": 0.004354376897196531,
+        "density_p": 0.046891496291210276,
+        "n_obs": 1148,
+        "r_squared": 0.8751076262457056
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.004293336666299245,
+        "density_se": 0.0011995780536091522,
+        "density_p": 0.00034485997477078144,
+        "n_obs": 1148,
+        "r_squared": 0.5794376767871232
+      }
+    ]
+  },
+  "education": {
+    "label": "Education",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.0002279464339978261,
+        "density_se": 0.0005074147069398945,
+        "density_p": 0.6532650016600758,
+        "n_obs": 1145,
+        "r_squared": 0.5738811383578322
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.0011664154924123302,
+        "density_se": 0.0012404004830192795,
+        "density_p": 0.3470360354205323,
+        "n_obs": 1145,
+        "r_squared": 0.922856763177849
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0004678315673421092,
+        "density_se": 0.0008830933552017153,
+        "density_p": 0.5962751762699936,
+        "n_obs": 1145,
+        "r_squared": 0.9272490427186459
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0004615337240860065,
+        "density_se": 0.0008858213448991394,
+        "density_p": 0.6023504113886298,
+        "n_obs": 1148,
+        "r_squared": 0.9761762942362491
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.0016009966564320506,
+        "density_se": 0.0011672537489269316,
+        "density_p": 0.17019028486631793,
+        "n_obs": 1145,
+        "r_squared": 0.9170723363835601
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.00044053469960227696,
+        "density_se": 0.0003564389432212318,
+        "density_p": 0.21648342010007227,
+        "n_obs": 1145,
+        "r_squared": 0.7074913369183428
+      }
+    ]
+  },
+  "libraries": {
+    "label": "Libraries",
+    "specs": [
+      {
+        "spec_id": "spec_1",
+        "spec_label": "Spec 1",
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": -0.00125575534828947,
+        "density_se": 0.0007318194200208662,
+        "density_p": 0.08617374181727867,
+        "n_obs": 1121,
+        "r_squared": 0.42474546469590413
+      },
+      {
+        "spec_id": "spec_2",
+        "spec_label": "Spec 2",
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": false,
+        "density_coef": 0.0015424113013054338,
+        "density_se": 0.0028851182707932068,
+        "density_p": 0.592919993350774,
+        "n_obs": 1121,
+        "r_squared": 0.8468685241743692
+      },
+      {
+        "spec_id": "spec_3",
+        "spec_label": "Spec 3",
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.0010730938145139413,
+        "density_se": 0.0031538580259207125,
+        "density_p": 0.7336697903445101,
+        "n_obs": 1121,
+        "r_squared": 0.8473079818921164
+      },
+      {
+        "spec_id": "spec_4",
+        "spec_label": "Spec 4",
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": 0.0027874139926861484,
+        "density_se": 0.00469209935626065,
+        "density_p": 0.5524683557100278,
+        "n_obs": 1148,
+        "r_squared": 0.8340925744941603
+      },
+      {
+        "spec_id": "spec_5",
+        "spec_label": "Spec 5",
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": false,
+        "extra_controls": true,
+        "density_coef": -0.004004045031587087,
+        "density_se": 0.005233035389907599,
+        "density_p": 0.44418359420281284,
+        "n_obs": 1121,
+        "r_squared": 0.8448434632905591
+      },
+      {
+        "spec_id": "spec_6",
+        "spec_label": "Spec 6",
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": true,
+        "extra_controls": true,
+        "density_coef": -0.0018253854072836078,
+        "density_se": 0.0007601462849533436,
+        "density_p": 0.01633422724708359,
+        "n_obs": 1121,
+        "r_squared": 0.4351067830538672
+      }
+    ]
+  }
+};
+var stdEffectsData = {
+  "total_direct": {
+    "label": "Total Direct",
+    "effects": {
+      "spec_1": {
+        "density": -0.026582043172856704,
+        "urban_land_acres": 0.042720835120011916
+      },
+      "spec_2": {
+        "density": 0.04394532769495183,
+        "urban_land_acres": -0.06141939854977455
+      },
+      "spec_3": {
+        "density": 0.04892288701270606,
+        "urban_land_acres": -0.06072598418724206
+      },
+      "spec_4": {
+        "density": 0.04891442112187352,
+        "urban_land_acres": -0.06072225835413183
+      },
+      "spec_5": {
+        "density": -0.009615176142890206,
+        "urban_land_acres": -0.18214864841122066
+      },
+      "spec_6": {
+        "density": -0.04050847063241551,
+        "urban_land_acres": 0.03978503820009035
+      }
+    }
+  },
+  "capital_facilities": {
+    "label": "Capital Facilities",
+    "effects": {
+      "spec_1": {
+        "density": -0.07124238682626256,
+        "urban_land_acres": 0.08420148194996645
+      },
+      "spec_2": {
+        "density": -0.22929254742996297,
+        "urban_land_acres": 0.22170893988140525
+      },
+      "spec_3": {
+        "density": -0.23837434228758497,
+        "urban_land_acres": 0.18048399036437354
+      },
+      "spec_4": {
+        "density": -0.23633511937720295,
+        "urban_land_acres": 0.18043846475562986
+      },
+      "spec_5": {
+        "density": -0.4177152984060934,
+        "urban_land_acres": -0.034904850361108235
+      },
+      "spec_6": {
+        "density": -0.0699618691032799,
+        "urban_land_acres": 0.07150017890956242
+      }
+    }
+  },
+  "roadways": {
+    "label": "Roadways",
+    "effects": {
+      "spec_1": {
+        "density": 0.23172722993011602,
+        "urban_land_acres": -0.007008118412115948
+      },
+      "spec_2": {
+        "density": -0.17289301440447244,
+        "urban_land_acres": -0.10459228108585557
+      },
+      "spec_3": {
+        "density": -0.09719043831248532,
+        "urban_land_acres": -0.1026047560513861
+      },
+      "spec_4": {
+        "density": -0.07813572741839453,
+        "urban_land_acres": -0.11124891393610745
+      },
+      "spec_5": {
+        "density": -0.3200361169118568,
+        "urban_land_acres": -0.2644313934445461
+      },
+      "spec_6": {
+        "density": 0.23965614426287743,
+        "urban_land_acres": -0.0031484862707375247
+      }
+    }
+  },
+  "other_transportation": {
+    "label": "Other Transportation",
+    "effects": {
+      "spec_1": {
+        "density": 0.7994454666734669,
+        "urban_land_acres": 0.3503461229341632
+      },
+      "spec_2": {
+        "density": -0.29001165532345674,
+        "urban_land_acres": -0.07612780736018997
+      },
+      "spec_3": {
+        "density": -0.2467547691980745,
+        "urban_land_acres": -0.004857685742968858
+      },
+      "spec_4": {
+        "density": 0.04105008768404272,
+        "urban_land_acres": -0.2575057933997115
+      },
+      "spec_5": {
+        "density": -0.6141561824615488,
+        "urban_land_acres": -0.17515149413607475
+      },
+      "spec_6": {
+        "density": 0.5859730949411325,
+        "urban_land_acres": 0.39878180570060706
+      }
+    }
+  },
+  "sewerage": {
+    "label": "Sewerage",
+    "effects": {
+      "spec_1": {
+        "density": -0.09079829272313432,
+        "urban_land_acres": 0.06256933952194149
+      },
+      "spec_2": {
+        "density": 0.37438063554420614,
+        "urban_land_acres": 0.5550678925664542
+      },
+      "spec_3": {
+        "density": 0.33923878539909863,
+        "urban_land_acres": 0.5269973484897709
+      },
+      "spec_4": {
+        "density": 0.3084945406336357,
+        "urban_land_acres": 0.5003642227973442
+      },
+      "spec_5": {
+        "density": 0.13073096787763128,
+        "urban_land_acres": 0.2717469718330102
+      },
+      "spec_6": {
+        "density": -0.09338639929061043,
+        "urban_land_acres": 0.06046568157934279
+      }
+    }
+  },
+  "trash_collection": {
+    "label": "Trash Collection",
+    "effects": {
+      "spec_1": {
+        "density": 0.04913473937941382,
+        "urban_land_acres": -0.02626699143327986
+      },
+      "spec_2": {
+        "density": 0.47242192727205157,
+        "urban_land_acres": 0.14526202127128712
+      },
+      "spec_3": {
+        "density": 0.35084100297777193,
+        "urban_land_acres": 0.15288069161168064
+      },
+      "spec_4": {
+        "density": 0.32045541937841615,
+        "urban_land_acres": 0.10963905352591989
+      },
+      "spec_5": {
+        "density": 0.3021766841700411,
+        "urban_land_acres": -0.008390295624509176
+      },
+      "spec_6": {
+        "density": -0.03098598351268807,
+        "urban_land_acres": -0.01371962388716913
+      }
+    }
+  },
+  "housing_community_dev": {
+    "label": "Housing & Community Dev.",
+    "effects": {
+      "spec_1": {
+        "density": -0.541652932228092,
+        "urban_land_acres": 0.20105951406220868
+      },
+      "spec_2": {
+        "density": -0.45767508863031303,
+        "urban_land_acres": 0.606878565419059
+      },
+      "spec_3": {
+        "density": -0.4700895633569844,
+        "urban_land_acres": 0.5983455587305042
+      },
+      "spec_4": {
+        "density": -0.0071182100082734165,
+        "urban_land_acres": 0.4680909273285342
+      },
+      "spec_5": {
+        "density": -0.629019272761553,
+        "urban_land_acres": 0.3992027195017885
+      },
+      "spec_6": {
+        "density": -0.7276091517579453,
+        "urban_land_acres": 0.20168781561331303
+      }
+    }
+  },
+  "police_protection": {
+    "label": "Police Protection",
+    "effects": {
+      "spec_1": {
+        "density": -0.07647676533870952,
+        "urban_land_acres": 0.040378520484342165
+      },
+      "spec_2": {
+        "density": 0.05512620357152574,
+        "urban_land_acres": -0.16943771031958638
+      },
+      "spec_3": {
+        "density": 0.061928127153982125,
+        "urban_land_acres": -0.17785803991078394
+      },
+      "spec_4": {
+        "density": -0.025700037635979733,
+        "urban_land_acres": -0.2034805533812093
+      },
+      "spec_5": {
+        "density": -0.045822980160334544,
+        "urban_land_acres": -0.298590665172066
+      },
+      "spec_6": {
+        "density": -0.09404379463785453,
+        "urban_land_acres": 0.04398537854342364
+      }
+    }
+  },
+  "fire_protection": {
+    "label": "Fire Protection",
+    "effects": {
+      "spec_1": {
+        "density": -0.18484059733426822,
+        "urban_land_acres": 0.04193218250672036
+      },
+      "spec_2": {
+        "density": -0.32073357779795364,
+        "urban_land_acres": 0.05237557851553541
+      },
+      "spec_3": {
+        "density": -0.2574202378188806,
+        "urban_land_acres": 0.07999932406938325
+      },
+      "spec_4": {
+        "density": -0.29468354483717074,
+        "urban_land_acres": 0.11018727759223651
+      },
+      "spec_5": {
+        "density": -0.41120016183797553,
+        "urban_land_acres": -0.09111266524329203
+      },
+      "spec_6": {
+        "density": -0.2027944200570635,
+        "urban_land_acres": 0.05211616092889711
+      }
+    }
+  },
+  "parks_recreation": {
+    "label": "Parks & Recreation",
+    "effects": {
+      "spec_1": {
+        "density": -0.19001237413589298,
+        "urban_land_acres": 0.07707852620954804
+      },
+      "spec_2": {
+        "density": 0.6294434844127419,
+        "urban_land_acres": -0.05436705568418961
+      },
+      "spec_3": {
+        "density": 0.5510994104247031,
+        "urban_land_acres": -0.03388106176709211
+      },
+      "spec_4": {
+        "density": 0.5257780921881177,
+        "urban_land_acres": -0.07720369735572227
+      },
+      "spec_5": {
+        "density": 0.3844967184039495,
+        "urban_land_acres": -0.23708389738328856
+      },
+      "spec_6": {
+        "density": -0.1907667759451222,
+        "urban_land_acres": 0.0752317827242857
+      }
+    }
+  },
+  "education": {
+    "label": "Education",
+    "effects": {
+      "spec_1": {
+        "density": 0.010141569807514501,
+        "urban_land_acres": 0.0019987721481253503
+      },
+      "spec_2": {
+        "density": -0.05189501732226643,
+        "urban_land_acres": -0.20219677028304703
+      },
+      "spec_3": {
+        "density": -0.02081430455018292,
+        "urban_land_acres": -0.2226049292897365
+      },
+      "spec_4": {
+        "density": -0.020507429856351338,
+        "urban_land_acres": -0.22218470430921586
+      },
+      "spec_5": {
+        "density": -0.07122997744706021,
+        "urban_land_acres": -0.31607766573849855
+      },
+      "spec_6": {
+        "density": 0.019599839007314896,
+        "urban_land_acres": -0.013628907350175502
+      }
+    }
+  },
+  "libraries": {
+    "label": "Libraries",
+    "effects": {
+      "spec_1": {
+        "density": -0.05630072036734021,
+        "urban_land_acres": 0.056499281259577996
+      },
+      "spec_2": {
+        "density": 0.06915269561424549,
+        "urban_land_acres": -0.020442306344334065
+      },
+      "spec_3": {
+        "density": 0.04811124624009572,
+        "urban_land_acres": -0.002865593705264853
+      },
+      "spec_4": {
+        "density": 0.12385378132188489,
+        "urban_land_acres": 0.07801150937625959
+      },
+      "spec_5": {
+        "density": -0.17951794509073227,
+        "urban_land_acres": -0.1485274508134609
+      },
+      "spec_6": {
+        "density": -0.08183959838840178,
+        "urban_land_acres": 0.05554883478092318
+      }
+    }
+  }
+};
+var zeroCounts = [
+  {
+    "category": "Total Direct",
+    "cat_key": "total_direct",
+    "n_zero": 0,
+    "pct_zero": 0.0,
+    "n_total": 1148
+  },
+  {
+    "category": "Capital Facilities",
+    "cat_key": "capital_facilities",
+    "n_zero": 0,
+    "pct_zero": 0.0,
+    "n_total": 1148
+  },
+  {
+    "category": "Roadways",
+    "cat_key": "roadways",
+    "n_zero": 6,
+    "pct_zero": 0.52,
+    "n_total": 1148
+  },
+  {
+    "category": "Other Transportation",
+    "cat_key": "other_transportation",
+    "n_zero": 205,
+    "pct_zero": 17.86,
+    "n_total": 1148
+  },
+  {
+    "category": "Sewerage",
+    "cat_key": "sewerage",
+    "n_zero": 11,
+    "pct_zero": 0.96,
+    "n_total": 1148
+  },
+  {
+    "category": "Trash Collection",
+    "cat_key": "trash_collection",
+    "n_zero": 19,
+    "pct_zero": 1.66,
+    "n_total": 1148
+  },
+  {
+    "category": "Housing & Community Dev.",
+    "cat_key": "housing_community_dev",
+    "n_zero": 73,
+    "pct_zero": 6.36,
+    "n_total": 1148
+  },
+  {
+    "category": "Police Protection",
+    "cat_key": "police_protection",
+    "n_zero": 2,
+    "pct_zero": 0.17,
+    "n_total": 1148
+  },
+  {
+    "category": "Fire Protection",
+    "cat_key": "fire_protection",
+    "n_zero": 7,
+    "pct_zero": 0.61,
+    "n_total": 1148
+  },
+  {
+    "category": "Parks & Recreation",
+    "cat_key": "parks_recreation",
+    "n_zero": 0,
+    "pct_zero": 0.0,
+    "n_total": 1148
+  },
+  {
+    "category": "Education",
+    "cat_key": "education",
+    "n_zero": 3,
+    "pct_zero": 0.26,
+    "n_total": 1148
+  },
+  {
+    "category": "Libraries",
+    "cat_key": "libraries",
+    "n_zero": 27,
+    "pct_zero": 2.35,
+    "n_total": 1148
+  }
+];
+var specsInfo = {
+  "spec_1": {
+    "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+    "fe_type": "state",
+    "se_type": "HC1",
+    "dv_transform": "ln",
+    "revenue_included": true,
+    "extra_controls": false
+  },
+  "spec_2": {
+    "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+    "fe_type": "county",
+    "se_type": "cluster",
+    "dv_transform": "ln",
+    "revenue_included": true,
+    "extra_controls": false
+  },
+  "spec_3": {
+    "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+    "fe_type": "county",
+    "se_type": "cluster",
+    "dv_transform": "ln",
+    "revenue_included": true,
+    "extra_controls": true
+  },
+  "spec_4": {
+    "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+    "fe_type": "county",
+    "se_type": "cluster",
+    "dv_transform": "log1p",
+    "revenue_included": true,
+    "extra_controls": true
+  },
+  "spec_5": {
+    "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+    "fe_type": "county",
+    "se_type": "cluster",
+    "dv_transform": "ln",
+    "revenue_included": false,
+    "extra_controls": true
+  },
+  "spec_6": {
+    "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+    "fe_type": "state",
+    "se_type": "HC1",
+    "dv_transform": "ln",
+    "revenue_included": true,
+    "extra_controls": true
+  }
+};
+
+// ===== HELPERS =====
+function formatCoef(val) {
+    if (val === null || val === undefined) return 'N/A';
+    if (Math.abs(val) < 0.0001 && val !== 0) {
+        return val.toExponential(2);
+    }
+    return val.toFixed(4);
+}
+
+function formatPct(val) {
+    if (val === null || val === undefined) return 'N/A';
+    return val.toFixed(1) + '%';
+}
+
+// ===== SPEC LADDER TABLE =====
+function updateSpecLadder(category) {
+    var data = specLadderData[category];
+    if (!data) return;
+    var tbody = document.getElementById('ladder-tbody');
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    // Track the first spec's sign to detect sign changes
+    var firstSign = null;
+
+    data.specs.forEach(function(spec, idx) {
+        var tr = document.createElement('tr');
+
+        // Detect sign relative to spec_1
+        var coefSign = spec.density_coef !== null ? (spec.density_coef >= 0 ? 1 : -1) : 0;
+        if (idx === 0) firstSign = coefSign;
+        var signChanged = (firstSign !== null && coefSign !== 0 && coefSign !== firstSign);
+        if (signChanged) tr.style.backgroundColor = 'rgba(231, 76, 60, 0.06)';
+
+        var isSig = spec.density_p !== null && spec.density_p < 0.05;
+
+        // Spec name
+        var td1 = document.createElement('td');
+        td1.className = 'var-name';
+        td1.textContent = spec.spec_label;
+        tr.appendChild(td1);
+
+        // FE Type
+        var td2 = document.createElement('td');
+        td2.textContent = spec.fe_type === 'state' ? 'State + Year' : 'County + Year';
+        tr.appendChild(td2);
+
+        // SE Type
+        var td3 = document.createElement('td');
+        td3.textContent = spec.se_type;
+        tr.appendChild(td3);
+
+        // DV Transform
+        var td4 = document.createElement('td');
+        td4.textContent = spec.dv_transform === 'log1p' ? 'ln(1+y)' : 'ln(y)';
+        tr.appendChild(td4);
+
+        // Revenue
+        var td5 = document.createElement('td');
+        td5.textContent = spec.revenue_included ? 'Yes' : 'No';
+        if (!spec.revenue_included) td5.style.color = 'var(--red)';
+        tr.appendChild(td5);
+
+        // Extra Controls
+        var td6 = document.createElement('td');
+        td6.textContent = spec.extra_controls ? 'Yes' : 'No';
+        tr.appendChild(td6);
+
+        // Density Coeff
+        var td7 = document.createElement('td');
+        td7.className = 'num';
+        if (isSig) td7.classList.add('bold-sig');
+        td7.textContent = formatCoef(spec.density_coef);
+        tr.appendChild(td7);
+
+        // Density SE
+        var td8 = document.createElement('td');
+        td8.className = 'num';
+        td8.textContent = formatCoef(spec.density_se);
+        tr.appendChild(td8);
+
+        // p-value
+        var td9 = document.createElement('td');
+        td9.className = 'num';
+        if (isSig) td9.classList.add('bold-sig');
+        td9.textContent = spec.density_p !== null ? spec.density_p.toFixed(4) : 'N/A';
+        tr.appendChild(td9);
+
+        // N
+        var td10 = document.createElement('td');
+        td10.className = 'num';
+        td10.textContent = spec.n_obs;
+        tr.appendChild(td10);
+
+        // R-squared
+        var td11 = document.createElement('td');
+        td11.className = 'num';
+        td11.textContent = spec.r_squared.toFixed(4);
+        tr.appendChild(td11);
+
+        tbody.appendChild(tr);
+    });
+}
 
 // ===== DENSITY BAR CHART =====
 (function() {
@@ -1769,7 +3716,7 @@ var chartData = {
     var trace2 = {
         x: chartData.categories,
         y: chartData.updated,
-        name: 'Updated (2017-22)',
+        name: 'Updated (2012-22)',
         type: 'bar',
         marker: { color: 'rgba(52, 152, 219, 0.80)' },
         error_y: {
@@ -1818,16 +3765,46 @@ var chartData = {
     Plotly.newPlot('density-chart', [trace1, trace2], layout, {responsive: true});
 })();
 
-// ===== COEFFICIENT TABLE =====
-function formatCoef(val) {
-    if (Math.abs(val) < 0.0001 && val !== 0) {
-        return val.toExponential(2);
-    }
-    return val.toFixed(4);
+// ===== STANDARDIZED EFFECTS =====
+function updateStdEffects(specId) {
+    var grid = document.getElementById('std-effects-grid');
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+
+    var categories = ["total_direct", "capital_facilities", "roadways", "other_transportation", "sewerage", "trash_collection", "housing_community_dev", "police_protection", "fire_protection", "parks_recreation", "education", "libraries"];
+    var catLabels = {"total_direct": "Total Direct", "capital_facilities": "Capital Facilities", "roadways": "Roadways", "other_transportation": "Other Transportation", "sewerage": "Sewerage", "trash_collection": "Trash Collection", "housing_community_dev": "Housing & Community Dev.", "police_protection": "Police Protection", "fire_protection": "Fire Protection", "parks_recreation": "Parks & Recreation", "education": "Education", "libraries": "Libraries"};
+
+    categories.forEach(function(cat) {
+        var catData = stdEffectsData[cat];
+        if (!catData) return;
+        var effects = catData.effects[specId];
+        if (!effects || effects.density === undefined) return;
+
+        var densityEffect = effects.density;
+        var pctChange = (densityEffect * 100).toFixed(2);
+        var direction = densityEffect >= 0 ? 'increase' : 'decrease';
+        var absPct = Math.abs(densityEffect * 100).toFixed(2);
+
+        var card = document.createElement('div');
+        card.className = 'std-effect-card';
+
+        var title = document.createElement('div');
+        title.className = 'cat-name';
+        title.textContent = catLabels[cat];
+        card.appendChild(title);
+
+        var text = document.createElement('div');
+        text.className = 'effect-text';
+        text.innerHTML = '+1 SD density is associated with a <span class="effect-value">'
+            + absPct + '%</span> ' + direction + ' in per capita spending';
+        card.appendChild(text);
+
+        grid.appendChild(card);
+    });
 }
 
-function updateTable(category) {
-    var data = tableData[category];
+// ===== COMPARISON TABLE =====
+function updateComparisonTable(category) {
+    var data = comparisonTableData[category];
     var tbody = document.getElementById('coef-tbody');
 
     var statusLabels = {
@@ -1836,12 +3813,8 @@ function updateTable(category) {
         'flipped': 'Reversed'
     };
 
-    // Clear existing rows
-    while (tbody.firstChild) {
-        tbody.removeChild(tbody.firstChild);
-    }
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
 
-    // Build new rows using DOM methods
     data.rows.forEach(function(row) {
         var tr = document.createElement('tr');
         tr.className = row.color_class;
@@ -1884,11 +3857,9 @@ function updateTable(category) {
         tbody.appendChild(tr);
     });
 
-    // Update model info using DOM methods
+    // Update model info
     var info = document.getElementById('model-info');
-    while (info.firstChild) {
-        info.removeChild(info.firstChild);
-    }
+    while (info.firstChild) info.removeChild(info.firstChild);
 
     var divR2 = document.createElement('div');
     divR2.textContent = 'R-squared: ';
@@ -1905,11 +3876,56 @@ function updateTable(category) {
     info.appendChild(divN);
 }
 
-// Initialize with first model
-document.getElementById('model-select').addEventListener('change', function() {
-    updateTable(this.value);
+// ===== ZERO COUNTS TABLE =====
+(function() {
+    var tbody = document.getElementById('zero-tbody');
+    zeroCounts.forEach(function(row) {
+        var tr = document.createElement('tr');
+        if (row.pct_zero > 5.0) tr.className = 'zero-highlight';
+
+        var td1 = document.createElement('td');
+        td1.textContent = row.category;
+        tr.appendChild(td1);
+
+        var td2 = document.createElement('td');
+        td2.className = 'num';
+        td2.textContent = row.n_zero;
+        tr.appendChild(td2);
+
+        var td3 = document.createElement('td');
+        td3.className = 'num';
+        td3.textContent = formatPct(row.pct_zero);
+        tr.appendChild(td3);
+
+        var td4 = document.createElement('td');
+        td4.className = 'num';
+        td4.textContent = row.n_total;
+        tr.appendChild(td4);
+
+        tbody.appendChild(tr);
+    });
+})();
+
+// ===== INITIALIZE =====
+var firstCat = 'total_direct';
+
+// Spec ladder
+document.getElementById('ladder-cat-select').addEventListener('change', function() {
+    updateSpecLadder(this.value);
 });
-updateTable('total_direct');
+updateSpecLadder(firstCat);
+
+// Standardized effects
+document.getElementById('std-spec-select').addEventListener('change', function() {
+    updateStdEffects(this.value);
+});
+updateStdEffects('spec_1');
+
+// Comparison table
+document.getElementById('model-select').addEventListener('change', function() {
+    updateComparisonTable(this.value);
+});
+updateComparisonTable(firstCat);
 </script>
 
 </body>

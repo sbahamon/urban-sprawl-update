@@ -198,3 +198,86 @@ class TestFetchEmployment:
                 called_years.add(2022)
 
         assert called_years == {2017, 2022}
+
+
+class TestYear2012Support:
+    """Tests for 2012 CBP support with correct NAICS vintage parameter."""
+
+    def test_2012_included_in_config_years(self):
+        """2012 should be in the configured years list."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        import config
+        assert 2012 in config.COG_YEARS
+        assert 2012 in config.YEARS
+
+    def test_url_for_2012_uses_naics2012(self):
+        """The CBP URL for 2012 should use NAICS2012=00, not NAICS2017=00."""
+        url = build_cbp_url(2012, "06")
+        assert "NAICS2012=00" in url, f"2012 URL should contain NAICS2012=00, got: {url}"
+        assert "NAICS2017" not in url, f"2012 URL should NOT contain NAICS2017, got: {url}"
+
+    def test_url_for_2017_uses_naics2017(self):
+        """The CBP URL for 2017 should use NAICS2017=00."""
+        url = build_cbp_url(2017, "06")
+        assert "NAICS2017=00" in url, f"2017 URL should contain NAICS2017=00, got: {url}"
+        assert "NAICS2012" not in url, f"2017 URL should NOT contain NAICS2012, got: {url}"
+
+    def test_url_for_2022_uses_naics2017(self):
+        """The CBP URL for 2022 should use NAICS2017=00."""
+        url = build_cbp_url(2022, "48")
+        assert "NAICS2017=00" in url, f"2022 URL should contain NAICS2017=00, got: {url}"
+        assert "NAICS2012" not in url, f"2022 URL should NOT contain NAICS2012, got: {url}"
+
+    def test_2012_url_has_correct_base(self):
+        """The 2012 CBP URL should point to the 2012 data endpoint."""
+        url = build_cbp_url(2012, "04")
+        assert "/2012/" in url
+        assert "api.census.gov" in url
+        assert "cbp" in url
+        assert "for=county:*" in url
+        assert "in=state:04" in url
+
+    def test_all_three_years_queried(self, mocker):
+        """Verify that 2012, 2017, and 2022 are all queried when using config.YEARS."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        import config
+
+        mock_response = mocker.MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = [
+            ["EMP", "ESTAB", "state", "county"],
+            ["100000", "5000", "04", "001"],
+        ]
+        mock_get = mocker.patch("fetch_employment.requests.get", return_value=mock_response)
+
+        fetch_employment(years=[2012, 2017, 2022], states={"AZ": "04"})
+
+        called_years = set()
+        for call in mock_get.call_args_list:
+            url = call[0][0] if call[0] else call[1].get("url", "")
+            if "/2012/" in url:
+                called_years.add(2012)
+            if "/2017/" in url:
+                called_years.add(2017)
+            if "/2022/" in url:
+                called_years.add(2022)
+
+        assert called_years == {2012, 2017, 2022}
+
+    def test_2012_url_uses_naics2012_in_fetch(self, mocker):
+        """Verify that during fetch, the 2012 API call uses NAICS2012=00."""
+        mock_response = mocker.MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = [
+            ["EMP", "ESTAB", "state", "county"],
+            ["100000", "5000", "04", "001"],
+        ]
+        mock_get = mocker.patch("fetch_employment.requests.get", return_value=mock_response)
+
+        fetch_employment(years=[2012], states={"AZ": "04"})
+
+        # Get the URL that was called
+        assert mock_get.call_count == 1
+        called_url = mock_get.call_args_list[0][0][0]
+        assert "NAICS2012=00" in called_url
+        assert "NAICS2017" not in called_url

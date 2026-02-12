@@ -22,7 +22,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fetch_gov_finance import (
     parse_finance_file,
+    parse_finance_bytes,
     extract_state_county_from_gov_id,
+    extract_state_county_via_crosswalk,
+    parse_gid_crosswalk,
     map_item_codes_to_categories,
     aggregate_to_county,
 )
@@ -363,3 +366,153 @@ class TestRevenueExtraction:
         ] + config.EXPENDITURE_CATEGORIES
         for col in required:
             assert col in county_data.columns, f"Missing column: {col}"
+
+
+class TestYear2012GovFinanceSupport:
+    """Tests for 2012 Census of Governments finance data support."""
+
+    def test_2012_url_in_config(self):
+        """The 2012 COG finance URL should be configured."""
+        assert 2012 in config.COG_FINANCE_URLS, (
+            "config.COG_FINANCE_URLS should contain a 2012 entry"
+        )
+        url = config.COG_FINANCE_URLS[2012]
+        assert "2012" in url
+        assert url.endswith(".zip")
+
+    def test_2012_data_file_in_config(self):
+        """The 2012 COG finance data filename should be configured."""
+        assert 2012 in config.COG_FINANCE_DATA_FILES, (
+            "config.COG_FINANCE_DATA_FILES should contain a 2012 entry"
+        )
+        filename = config.COG_FINANCE_DATA_FILES[2012]
+        assert "FinEstDAT" in filename or "2012" in filename
+
+    def test_2012_in_cog_years(self):
+        """2012 should be in the configured COG years list."""
+        assert 2012 in config.COG_YEARS
+
+    def test_parse_2012_format_32char(self):
+        """The parser should handle 32-char 2012 records (12-char gov ID)."""
+        # A 32-char record (12-char gov ID) with year 2012
+        sample_line = "481201100001E12      1500002012R\n"
+        from fetch_gov_finance import parse_finance_bytes
+        df = parse_finance_bytes(sample_line.encode("utf-8"))
+        assert len(df) == 1
+        assert df.iloc[0]["gov_id"] == "481201100001"
+        assert df.iloc[0]["item_code"] == "E12"
+        assert df.iloc[0]["amount"] == 150000
+        assert df.iloc[0]["year"] == 2012
+        assert df.iloc[0]["flag"] == "R"
+
+    def test_parse_2012_format_34char(self):
+        """The parser should handle 34-char 2012 records (14-char gov ID).
+
+        The actual 2012 Census file uses 14-character government IDs
+        (8-char unit ID instead of 6), producing 34-char lines.
+        """
+        from fetch_gov_finance import parse_finance_bytes
+        # Real 2012 format: 14-char gov_id + 3 item + 12 amount + 4 year + 1 flag = 34
+        sample_line = "48100100100000E44        35272012R\n"
+        df = parse_finance_bytes(sample_line.encode("utf-8"))
+        assert len(df) == 1
+        # Gov ID should be normalized to 12 chars
+        assert len(df.iloc[0]["gov_id"]) == 12
+        # State and county should be extractable
+        from fetch_gov_finance import extract_state_county_from_gov_id
+        state, county = extract_state_county_from_gov_id(df.iloc[0]["gov_id"])
+        assert state == "48"
+        assert county == "001"
+        assert df.iloc[0]["item_code"] == "E44"
+        assert df.iloc[0]["amount"] == 3527
+        assert df.iloc[0]["year"] == 2012
+        assert df.iloc[0]["flag"] == "R"
+
+    def test_aggregate_2012_data(self):
+        """Aggregation should work for 2012 year data."""
+        from fetch_gov_finance import parse_finance_bytes
+        # Two records for the same county, year 2012
+        lines = (
+            "481201100001E12      1500002012R\n"
+            "481201100001E44       200002012R\n"
+            "481201100001T01       800002012R\n"
+        )
+        df = parse_finance_bytes(lines.encode("utf-8"))
+        result = aggregate_to_county(df, year=2012)
+        assert len(result) == 1
+        assert result.iloc[0]["year"] == 2012
+        assert result.iloc[0]["state_fips"] == "48"
+        assert result.iloc[0]["county_fips"] == "201"
+        assert result.iloc[0]["education"] == 150000
+        assert result.iloc[0]["roadways"] == 20000
+        assert result.iloc[0]["local_tax_revenue"] == 80000
+
+    def test_multiple_years_can_be_concatenated(self):
+        """Finance data from 2012 and 2017 should concatenate correctly."""
+        lines_2012 = "481201100001E12      1500002012R\n"
+        lines_2017 = "481201100001E12      2000002017R\n"
+
+        df_2012 = parse_finance_bytes(lines_2012.encode("utf-8"))
+        result_2012 = aggregate_to_county(df_2012, year=2012)
+
+        df_2017 = parse_finance_bytes(lines_2017.encode("utf-8"))
+        result_2017 = aggregate_to_county(df_2017, year=2017)
+
+        combined = pd.concat([result_2012, result_2017], ignore_index=True)
+        assert len(combined) == 2
+        assert set(combined["year"].unique()) == {2012, 2017}
+
+
+class TestGidCrosswalk:
+    """Tests for the 2012 GID crosswalk parsing and FIPS mapping."""
+
+    def test_parse_gid_crosswalk(self):
+        """The GID crosswalk should map Census IDs to FIPS codes."""
+        # Simulated GID line: 153 chars, Census ID=03100700700000, FIPS at pos 113=04013
+        # Format: 14-char census ID + 70-char name + 29-char county name + 5-char FIPS + rest
+        gid_line = (
+            "03100700700000"  # 14 chars: Census ID (AZ=03 in sequential, county 007)
+            + "MARICOPA COUNTY" + " " * 55  # 70 chars: name
+            + "Maricopa" + " " * 21  # 29 chars: county name
+            + "04013"  # 5 chars: FIPS state+county at position 113
+            + "99013  394286812             063012"  # rest
+        )
+        assert len(gid_line) >= 118
+
+        crosswalk = parse_gid_crosswalk(gid_line.encode("utf-8"))
+        assert "031007" in crosswalk
+        assert crosswalk["031007"] == ("04", "013")
+
+    def test_extract_via_crosswalk(self):
+        """extract_state_county_via_crosswalk should use the mapping."""
+        crosswalk = {"031007": ("04", "013")}
+        # A normalized 12-char gov_id for Census code 03, type 1, county 007
+        gov_id = "031007700000"
+        state, county = extract_state_county_via_crosswalk(gov_id, crosswalk)
+        assert state == "04"
+        assert county == "013"
+
+    def test_extract_via_crosswalk_fallback(self):
+        """When ID not in crosswalk, should fall back to direct extraction."""
+        crosswalk = {}  # Empty crosswalk
+        gov_id = "481201100001"  # TX (48), county 201
+        state, county = extract_state_county_via_crosswalk(gov_id, crosswalk)
+        assert state == "48"
+        assert county == "201"
+
+    def test_aggregate_with_crosswalk(self):
+        """Aggregation with crosswalk should use FIPS codes, not Census IDs."""
+        # Census ID prefix 031007 maps to FIPS 04013 (Maricopa, AZ)
+        crosswalk = {"031007": ("04", "013")}
+
+        # Parse a 34-char 2012 record: Census state=03, type=1, county=007
+        line_2012 = "03100700700000E44        35272012R\n"
+        df = parse_finance_bytes(line_2012.encode("utf-8"))
+
+        result = aggregate_to_county(
+            df, year=2012, filter_states=False, crosswalk=crosswalk,
+        )
+        assert len(result) == 1
+        assert result.iloc[0]["state_fips"] == "04"
+        assert result.iloc[0]["county_fips"] == "013"
+        assert result.iloc[0]["roadways"] == 3527

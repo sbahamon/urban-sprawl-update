@@ -31,13 +31,14 @@ def build_cbp_url(year: int, state_fips: str) -> str:
     """
     Build a Census CBP API URL for a given year and state.
 
-    Requests total employment (NAICS2017=00, all industries) for all
-    counties within the specified state.
+    Requests total employment (all industries) for all counties within
+    the specified state. The NAICS parameter vintage must match the data
+    year: 2012 uses NAICS2012=00, while 2017 and 2022 use NAICS2017=00.
 
     Parameters
     ----------
     year : int
-        The CBP year (e.g. 2017 or 2022).
+        The CBP year (e.g. 2012, 2017, or 2022).
     state_fips : str
         Two-digit state FIPS code (e.g. "06" for California).
 
@@ -48,7 +49,14 @@ def build_cbp_url(year: int, state_fips: str) -> str:
     """
     base = config.CBP_API_BASE.format(year=year)
     variables = "EMP,ESTAB"
-    url = f"{base}?get={variables}&for=county:*&in=state:{state_fips}&NAICS2017=00"
+
+    # NAICS vintage must match the data year
+    if year <= 2012:
+        naics_param = "NAICS2012=00"
+    else:
+        naics_param = "NAICS2017=00"
+
+    url = f"{base}?get={variables}&for=county:*&in=state:{state_fips}&{naics_param}"
 
     api_key = os.environ.get("CENSUS_API_KEY", "")
     if api_key:
@@ -116,7 +124,7 @@ def fetch_employment(
     Parameters
     ----------
     years : list[int], optional
-        Years to fetch. Defaults to config.COG_YEARS (2017, 2022).
+        Years to fetch. Defaults to config.COG_YEARS (2012, 2017, 2022).
     states : dict[str, str], optional
         State abbreviation -> FIPS mapping. Defaults to config.STATES.
 

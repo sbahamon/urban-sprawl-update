@@ -2,7 +2,7 @@
 02_fetch_employment.py - Entry point for fetching county-level employment data.
 
 Queries the Census County Business Patterns (CBP) API for total employment
-by county in the 14 fast-growing states, for years 2017 and 2022.
+by county in the 14 fast-growing states, for years 2012, 2017, and 2022.
 
 Usage:
     uv run python scripts/02_fetch_employment.py

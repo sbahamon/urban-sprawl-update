@@ -71,6 +71,7 @@ def main() -> None:
         "population", "employment", "density",
         "property_value_per_acre",
         "per_capita_municipal_govts", "per_capita_special_districts",
+        "poverty_rate", "pct_under_18", "pct_65_plus",
         "per_capita_total_direct", "per_capita_roadways",
         "per_capita_police_protection", "per_capita_education",
         "per_capita_local_tax_revenue", "per_capita_intergov_revenue",

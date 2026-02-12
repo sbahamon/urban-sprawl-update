@@ -1,31 +1,26 @@
 """
 Regression analysis module for the Urban Sprawl Replication project.
 
-Replicates the 12 semilog OLS models from Carruthers & Ulfarsson (2003)
-with modern data (2017-2022).
+Implements a spec ladder of 6 regression specifications for each of the
+12 expenditure categories from Carruthers & Ulfarsson (2003).
+
+Spec Ladder:
+    Spec 1: State FE + Year FE, HC1 SE, ln(y) drop zeros, with revenue (baseline)
+    Spec 2: County FE + Year FE, Clustered SE, ln(y) drop zeros, with revenue
+    Spec 3: County FE + Year FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls
+    Spec 4: County FE + Year FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls
+    Spec 5: County FE + Year FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls
+    Spec 6: State FE + Year FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls
 
 Model specification (equation 2 from the paper):
-    ln(e_it) = a + lambda_j + tau_t + beta * x_it + epsilon_it
+    ln(e_it) = a + FE + beta * x_it + epsilon_it
 
-Where:
-    e_it      = per capita expenditure for county i in year t
-    lambda_j  = state fixed effects (13 dummies, TX omitted)
-    tau_t     = time fixed effects (1 dummy for 2022, 2017 is reference)
-    x_it      = independent variables
-    epsilon   = error term with White's HC1 robust standard errors
-
-The 8 independent variables:
-    density, urban_land_acres, property_value_per_acre,
-    per_capita_municipal_govts, per_capita_special_districts,
-    central_city, per_capita_local_tax_revenue, per_capita_intergov_revenue
-
-The 12 dependent variables (per capita expenditures):
-    total_direct, capital_facilities, roadways, other_transportation,
-    sewerage, trash_collection, housing_community_dev, police_protection,
-    fire_protection, parks_recreation, education, libraries
+Where FE is either state or county fixed effects + year fixed effects.
 """
 
 import json
+import logging
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -35,28 +30,104 @@ import statsmodels.api as sm
 
 from config import EXPENDITURE_CATEGORIES
 
+logger = logging.getLogger(__name__)
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-# The 8 independent variables from the paper
-INDEPENDENT_VARS: list[str] = [
+# The 6 base independent variables (always included)
+BASE_VARS: list[str] = [
     "density",
     "urban_land_acres",
     "property_value_per_acre",
     "per_capita_municipal_govts",
     "per_capita_special_districts",
     "central_city",
+]
+
+# Revenue control variables (included in specs 1-4, 6; excluded from spec 5)
+REVENUE_VARS: list[str] = [
     "per_capita_local_tax_revenue",
     "per_capita_intergov_revenue",
 ]
 
+# Extra control variables (included in specs 3-6)
+EXTRA_CONTROL_VARS: list[str] = [
+    "poverty_rate",
+    "pct_under_18",
+    "pct_65_plus",
+]
+
+# Full set of 8 independent variables from the original paper
+INDEPENDENT_VARS: list[str] = BASE_VARS + REVENUE_VARS
+
+# Key sprawl variables for standardized coefficient computation
+STANDARDIZED_VARS: list[str] = ["density", "urban_land_acres"]
+
 # Reference categories for fixed effects
 REFERENCE_STATE_FIPS: int = 48   # TX is omitted
-REFERENCE_YEAR: int = 2017       # First period is omitted
+REFERENCE_YEAR: int = 2012       # First period is omitted
+
+# Year dummy columns already in the panel
+YEAR_DUMMY_COLS: list[str] = ["year_2017", "year_2022"]
+
+# ---------------------------------------------------------------------------
+# Spec Ladder Configuration
+# ---------------------------------------------------------------------------
+
+SPEC_CONFIGS: dict[str, dict[str, Any]] = {
+    "spec_1": {
+        "description": "Baseline: State FE, HC1 SE, ln(y) drop zeros, with revenue",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": True,
+        "extra_controls": False,
+    },
+    "spec_2": {
+        "description": "County FE upgrade: County FE, Clustered SE, ln(y) drop zeros, with revenue",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": True,
+        "extra_controls": False,
+    },
+    "spec_3": {
+        "description": "With need controls: County FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": True,
+        "extra_controls": True,
+    },
+    "spec_4": {
+        "description": "Zero-inclusive: County FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "log1p",
+        "revenue_included": True,
+        "extra_controls": True,
+    },
+    "spec_5": {
+        "description": "Revenue exogeneity test: County FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls",
+        "fe_type": "county",
+        "se_type": "cluster",
+        "dv_transform": "ln",
+        "revenue_included": False,
+        "extra_controls": True,
+    },
+    "spec_6": {
+        "description": "State FE + new controls: State FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls",
+        "fe_type": "state",
+        "se_type": "HC1",
+        "dv_transform": "ln",
+        "revenue_included": True,
+        "extra_controls": True,
+    },
+}
 
 # Original paper's Table 4 density coefficients for comparison
-# From Carruthers & Ulfarsson (2003), Table 4
 ORIGINAL_DENSITY_COEFFICIENTS: dict[str, dict[str, float]] = {
     "total_direct": {
         "coefficient": -0.03,
@@ -110,21 +181,23 @@ ORIGINAL_DENSITY_COEFFICIENTS: dict[str, dict[str, float]] = {
 
 
 # ---------------------------------------------------------------------------
-# Functions
+# Helper Functions
 # ---------------------------------------------------------------------------
+
+def _get_state_dummy_cols(df: pd.DataFrame) -> list[str]:
+    """Find state dummy columns (state_XX) in the DataFrame."""
+    return sorted([c for c in df.columns if c.startswith("state_") and c != "state_fips"
+                   and len(c) <= 8])  # state_XX format
+
 
 def build_regression_df(
     panel: pd.DataFrame,
     category: str,
+    spec_config: dict[str, Any],
 ) -> pd.DataFrame:
     """
-    Prepare a regression-ready DataFrame for a single expenditure category.
-
-    Steps:
-    1. Drop rows where per_capita_{category} <= 0 (cannot take ln)
-    2. Create ln_per_capita_{category} as the dependent variable
-    3. Create state dummies (TX omitted) and time dummy (2017 omitted)
-    4. Keep only the columns needed for regression
+    Prepare a regression-ready DataFrame for a single expenditure category
+    and specification.
 
     Parameters
     ----------
@@ -132,61 +205,75 @@ def build_regression_df(
         The full analysis panel with all columns.
     category : str
         One of the 12 expenditure categories.
+    spec_config : dict
+        The specification configuration from SPEC_CONFIGS.
 
     Returns
     -------
     pd.DataFrame
         Regression-ready DataFrame with dependent variable, independent
-        variables, state dummies, and time dummy.
+        variables, fixed effects, and metadata in attrs.
     """
     dep_col = f"per_capita_{category}"
     ln_dep_col = f"ln_per_capita_{category}"
 
-    # Work on a copy to avoid modifying the original
     df = panel.copy()
 
-    # Drop rows where the dependent variable is non-positive
-    df = df[df[dep_col] > 0].reset_index(drop=True)
+    # --- Dependent variable transform ---
+    if spec_config["dv_transform"] == "ln":
+        # Drop rows where DV <= 0, then take log
+        df = df[df[dep_col] > 0].reset_index(drop=True)
+        df[ln_dep_col] = np.log(df[dep_col])
+    elif spec_config["dv_transform"] == "log1p":
+        # Keep ALL rows (including zeros), use log(1+y)
+        df = df[df[dep_col] >= 0].reset_index(drop=True)
+        df[ln_dep_col] = np.log1p(df[dep_col])
+    else:
+        raise ValueError(f"Unknown dv_transform: {spec_config['dv_transform']}")
 
-    # Create log-transformed dependent variable
-    df[ln_dep_col] = np.log(df[dep_col])
+    # --- Build RHS variable list ---
+    rhs_vars = list(BASE_VARS)
 
-    # Create state dummies (omit TX = 48 as reference)
-    # Use "state_" prefix with numeric suffix; these are tracked via
-    # STATE_DUMMY_PREFIX to avoid collision with "state_fips" column.
-    unique_states = sorted(df["state_fips"].unique())
-    state_dummy_cols = []
-    for st in unique_states:
-        if st != REFERENCE_STATE_FIPS:
-            col_name = f"state_{st}"
-            df[col_name] = (df["state_fips"] == st).astype(int)
-            state_dummy_cols.append(col_name)
+    if spec_config["revenue_included"]:
+        rhs_vars.extend(REVENUE_VARS)
 
-    # Create time dummy (omit 2017 as reference)
-    unique_years = sorted(df["year"].unique())
-    time_dummy_cols = []
-    for yr in unique_years:
-        if yr != REFERENCE_YEAR:
-            col_name = f"year_{yr}"
-            df[col_name] = (df["year"] == yr).astype(int)
-            time_dummy_cols.append(col_name)
+    if spec_config["extra_controls"]:
+        rhs_vars.extend(EXTRA_CONTROL_VARS)
 
-    # Store the dummy column names as DataFrame attributes for downstream use
-    df.attrs["state_dummy_cols"] = state_dummy_cols
-    df.attrs["time_dummy_cols"] = time_dummy_cols
+    # --- Fixed effects ---
+    fe_cols = []
+    if spec_config["fe_type"] == "state":
+        # Use state dummy columns already in the panel
+        state_dummies = _get_state_dummy_cols(df)
+        fe_cols.extend(state_dummies)
+    elif spec_config["fe_type"] == "county":
+        # Create county dummies using pandas get_dummies
+        # Drop first to avoid perfect multicollinearity
+        county_ids = df["county_id"].astype(str)
+        county_dummies = pd.get_dummies(county_ids, prefix="county", drop_first=True, dtype=int)
+        # Join all county dummies at once (avoid fragmentation warning)
+        df = pd.concat([df, county_dummies], axis=1)
+        fe_cols.extend(sorted(county_dummies.columns.tolist()))
+
+    # Year FE: use the pre-built year dummy columns
+    year_fe_cols = [c for c in YEAR_DUMMY_COLS if c in df.columns]
+    fe_cols.extend(year_fe_cols)
+
+    # Store metadata
+    df.attrs["rhs_vars"] = rhs_vars
+    df.attrs["fe_cols"] = fe_cols
+    df.attrs["ln_dep_col"] = ln_dep_col
 
     return df
 
 
-def run_single_regression(
+def run_single_spec(
     panel: pd.DataFrame,
     category: str,
+    spec_id: str,
 ) -> dict[str, Any]:
     """
-    Run a single semilog OLS regression for one expenditure category.
-
-    Model: ln(per_capita_{category}) = a + state_FE + time_FE + beta*X + eps
-    With HC1 (White's) heteroscedasticity-consistent standard errors.
+    Run a single OLS regression for one expenditure category and specification.
 
     Parameters
     ----------
@@ -194,49 +281,76 @@ def run_single_regression(
         The full analysis panel.
     category : str
         One of the 12 expenditure categories.
+    spec_id : str
+        One of "spec_1" through "spec_6".
 
     Returns
     -------
     dict
-        Dictionary with:
-        - coefficients: {var_name: coefficient}
-        - std_errors: {var_name: std_error}
-        - t_stats: {var_name: t_statistic}
-        - p_values: {var_name: p_value}
-        - r_squared: float
-        - r_squared_adj: float
-        - n_obs: int
-        - cov_type: str ("HC1")
-        - dep_var: str
+        Regression results including coefficients, std_errors, t_stats,
+        p_values, r_squared, n_obs, standardized_effects, and spec metadata.
     """
-    df = build_regression_df(panel, category)
-    ln_dep_col = f"ln_per_capita_{category}"
+    spec_config = SPEC_CONFIGS[spec_id]
 
-    # Build the list of RHS variable names
-    rhs_vars = list(INDEPENDENT_VARS)  # copy
+    try:
+        df = build_regression_df(panel, category, spec_config)
+    except Exception as e:
+        logger.warning(f"Failed to build regression df for {category}/{spec_id}: {e}")
+        return _empty_result(spec_config)
 
-    # Add state and time dummies (tracked explicitly to avoid picking up
-    # unrelated columns like "state_fips" or "year")
-    state_dummy_cols = df.attrs.get("state_dummy_cols", [])
-    time_dummy_cols = df.attrs.get("time_dummy_cols", [])
-    rhs_vars.extend(sorted(state_dummy_cols))
-    rhs_vars.extend(sorted(time_dummy_cols))
+    ln_dep_col = df.attrs["ln_dep_col"]
+    rhs_vars = df.attrs["rhs_vars"]
+    fe_cols = df.attrs["fe_cols"]
+
+    all_rhs = rhs_vars + fe_cols
 
     # Dependent variable
     y = df[ln_dep_col]
 
     # Independent variables with constant
-    X = sm.add_constant(df[rhs_vars])
+    X = sm.add_constant(df[all_rhs])
 
-    # Fit OLS with HC1 robust standard errors
-    model = sm.OLS(y, X)
-    results = model.fit(cov_type="HC1")
+    # Check we have enough observations
+    if len(y) < len(X.columns) + 1:
+        logger.warning(
+            f"Insufficient observations for {category}/{spec_id}: "
+            f"{len(y)} obs vs {len(X.columns)} params"
+        )
+        return _empty_result(spec_config)
+
+    try:
+        model = sm.OLS(y, X)
+
+        # Choose SE type
+        if spec_config["se_type"] == "HC1":
+            results = model.fit(cov_type="HC1")
+        elif spec_config["se_type"] == "cluster":
+            # Groups array must be aligned with the (possibly filtered) data
+            groups = df["county_id"].values
+            results = model.fit(
+                cov_type="cluster",
+                cov_kwds={"groups": groups},
+            )
+        else:
+            raise ValueError(f"Unknown se_type: {spec_config['se_type']}")
+    except Exception as e:
+        logger.warning(f"Regression failed for {category}/{spec_id}: {e}")
+        return _empty_result(spec_config)
 
     # Extract results
     coef_names = results.params.index.tolist()
 
+    # Compute standardized coefficients for key sprawl variables
+    standardized_effects = {}
+    for var in STANDARDIZED_VARS:
+        if var in rhs_vars and var in results.params.index:
+            raw_coeff = float(results.params[var])
+            std_x = float(df[var].std())
+            standardized_effects[var] = raw_coeff * std_x
+        else:
+            standardized_effects[var] = None
+
     return {
-        "dep_var": ln_dep_col,
         "coefficients": {
             name: float(results.params[name]) for name in coef_names
         },
@@ -252,112 +366,166 @@ def run_single_regression(
         "r_squared": float(results.rsquared),
         "r_squared_adj": float(results.rsquared_adj),
         "n_obs": int(results.nobs),
-        "cov_type": "HC1",
+        "fe_type": spec_config["fe_type"],
+        "se_type": spec_config["se_type"],
+        "dv_transform": spec_config["dv_transform"],
+        "standardized_effects": standardized_effects,
+    }
+
+
+def _empty_result(spec_config: dict[str, Any]) -> dict[str, Any]:
+    """Return an empty result dict for failed regressions."""
+    return {
+        "coefficients": {},
+        "std_errors": {},
+        "t_stats": {},
+        "p_values": {},
+        "r_squared": None,
+        "r_squared_adj": None,
+        "n_obs": 0,
+        "fe_type": spec_config["fe_type"],
+        "se_type": spec_config["se_type"],
+        "dv_transform": spec_config["dv_transform"],
+        "standardized_effects": {},
+        "error": "Regression failed — see logs",
     }
 
 
 def run_all_regressions(
     panel: pd.DataFrame,
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, dict[str, dict[str, Any]]]:
     """
-    Run all 12 semilog OLS regressions.
-
-    Parameters
-    ----------
-    panel : pd.DataFrame
-        The full analysis panel.
+    Run all 12 categories x 6 specs = 72 regressions.
 
     Returns
     -------
     dict
-        {category_name: regression_result_dict} for all 12 categories.
+        {category: {spec_id: result_dict}}
     """
-    results = {}
+    results: dict[str, dict[str, dict[str, Any]]] = {}
     for category in EXPENDITURE_CATEGORIES:
-        results[category] = run_single_regression(panel, category)
+        results[category] = {}
+        for spec_id in SPEC_CONFIGS:
+            results[category][spec_id] = run_single_spec(panel, category, spec_id)
     return results
+
+
+def compute_zero_counts(
+    panel: pd.DataFrame,
+) -> dict[str, dict[str, Any]]:
+    """
+    For each expenditure category, count zero/non-positive per-capita values.
+
+    Returns
+    -------
+    dict
+        {category: {"n_zero": int, "pct_zero": float, "n_total": int}}
+    """
+    counts = {}
+    n_total = len(panel)
+    for category in EXPENDITURE_CATEGORIES:
+        col = f"per_capita_{category}"
+        n_zero = int((panel[col] <= 0).sum())
+        pct_zero = (n_zero / n_total * 100) if n_total > 0 else 0.0
+        counts[category] = {
+            "n_zero": n_zero,
+            "pct_zero": round(pct_zero, 2),
+            "n_total": n_total,
+        }
+    return counts
 
 
 def build_full_output(
     panel: pd.DataFrame,
 ) -> dict[str, Any]:
     """
-    Run all regressions and package results with original paper comparison.
+    Run all regressions and package results with spec definitions,
+    original paper comparison, and zero counts.
 
     Returns
     -------
     dict
-        Full output dict with 'regressions' and 'original_paper' keys.
+        Full output dict with specs, results, original_coefficients, zero_counts,
+        and metadata.
     """
     regression_results = run_all_regressions(panel)
+    zero_counts = compute_zero_counts(panel)
 
     return {
-        "regressions": regression_results,
-        "original_paper": {
+        "specs": {
+            spec_id: {
+                "description": config["description"],
+                "fe_type": config["fe_type"],
+                "se_type": config["se_type"],
+                "dv_transform": config["dv_transform"],
+                "revenue_included": config["revenue_included"],
+                "extra_controls": config["extra_controls"],
+            }
+            for spec_id, config in SPEC_CONFIGS.items()
+        },
+        "results": regression_results,
+        "original_coefficients": {
             "source": "Carruthers & Ulfarsson (2003), Table 4",
             "density_coefficients": ORIGINAL_DENSITY_COEFFICIENTS,
         },
+        "zero_counts": zero_counts,
         "metadata": {
-            "n_states": len(panel["state_fips"].unique()),
+            "n_states": int(len(panel["state_fips"].unique())),
             "n_counties": int(
                 panel.drop_duplicates(["state_fips", "county_fips"]).shape[0]
             ),
-            "years": sorted(panel["year"].unique().tolist()),
+            "years": sorted(int(y) for y in panel["year"].unique()),
             "total_observations": len(panel),
             "reference_state": "TX (FIPS 48)",
             "reference_year": REFERENCE_YEAR,
-            "cov_type": "HC1 (White's heteroscedasticity-consistent)",
+            "n_specs": len(SPEC_CONFIGS),
+            "n_categories": len(EXPENDITURE_CATEGORIES),
+            "n_regressions": len(SPEC_CONFIGS) * len(EXPENDITURE_CATEGORIES),
         },
     }
 
 
 def print_density_summary(
-    regression_results: dict[str, dict[str, Any]],
+    regression_results: dict[str, dict[str, dict[str, Any]]],
 ) -> None:
     """
-    Print a summary table comparing density coefficients to the original paper.
+    Print a summary table comparing density coefficients across specs
+    and to the original paper.
     """
     header = (
-        f"{'Category':<30} {'Coef':>8} {'t-stat':>8} {'p-val':>8} "
+        f"{'Category':<25} {'Spec':>6} {'Coef':>8} {'t-stat':>8} {'p-val':>8} "
         f"{'R-sq':>8} {'N':>6}  "
-        f"{'Orig Coef':>10} {'Orig t':>8} {'Sign Match':>10}"
+        f"{'Orig':>8}"
     )
     print("=" * len(header))
-    print("Density Coefficient Comparison: Updated vs. Original Paper")
+    print("Density Coefficient Comparison Across Spec Ladder")
     print("=" * len(header))
     print(header)
     print("-" * len(header))
 
     for cat in EXPENDITURE_CATEGORIES:
-        res = regression_results[cat]
-        coef = res["coefficients"].get("density", float("nan"))
-        t_stat = res["t_stats"].get("density", float("nan"))
-        p_val = res["p_values"].get("density", float("nan"))
-        r_sq = res["r_squared"]
-        n = res["n_obs"]
-
         orig = ORIGINAL_DENSITY_COEFFICIENTS[cat]
         orig_coef = orig["coefficient"]
-        orig_t = orig["t_stat"]
+        for spec_id in SPEC_CONFIGS:
+            res = regression_results[cat][spec_id]
+            if res["n_obs"] == 0:
+                print(f"{cat:<25} {spec_id:>6} {'FAILED':>8}")
+                continue
+            coef = res["coefficients"].get("density", float("nan"))
+            t_stat = res["t_stats"].get("density", float("nan"))
+            p_val = res["p_values"].get("density", float("nan"))
+            r_sq = res["r_squared"]
+            n = res["n_obs"]
 
-        # Check if signs match
-        if coef == 0 or orig_coef == 0:
-            sign_match = "N/A"
-        elif (coef > 0 and orig_coef > 0) or (coef < 0 and orig_coef < 0):
-            sign_match = "YES"
-        else:
-            sign_match = "NO"
-
-        print(
-            f"{cat:<30} {coef:>8.4f} {t_stat:>8.2f} {p_val:>8.4f} "
-            f"{r_sq:>8.4f} {n:>6d}  "
-            f"{orig_coef:>10.3f} {orig_t:>8.2f} {sign_match:>10}"
-        )
+            orig_str = f"{orig_coef:>8.3f}" if spec_id == "spec_1" else ""
+            print(
+                f"{cat:<25} {spec_id:>6} {coef:>8.4f} {t_stat:>8.2f} "
+                f"{p_val:>8.4f} {r_sq:>8.4f} {n:>6d}  {orig_str}"
+            )
+        print()
 
     print("=" * len(header))
     print(
         "Note: Original coefficients from Carruthers & Ulfarsson (2003), "
-        "Table 4"
+        "Table 4 (shown with Spec 1 only)"
     )
-    print("Reference state: TX (omitted). Reference year: 2017 (omitted).")
-    print("Standard errors: HC1 (White's heteroscedasticity-consistent).")

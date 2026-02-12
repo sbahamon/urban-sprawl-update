@@ -7,6 +7,11 @@ in the 14 fast-growing states used in the Urban Sprawl analysis.
 Variables fetched:
     - B01003_001E: Total population
     - B25082_001E: Aggregate value of owner-occupied housing
+    - B17001_001E: Poverty status universe (total)
+    - B17001_002E: Income below poverty level
+    - B09001_001E: Population under 18
+    - B01001_020E..025E: Male population 65+ (6 cells)
+    - B01001_044E..049E: Female population 65+ (6 cells)
 
 Functions are importable for testing; the if __name__ == "__main__" block
 runs the full fetch and saves to data/raw/acs_demographics.csv.
@@ -42,7 +47,16 @@ def build_acs_url(year: int, state_fips: str) -> str:
         The fully-formed API URL.
     """
     base = config.ACS_API_BASE.format(year=year)
-    variables = "NAME,B01003_001E,B25082_001E"
+    # Core variables + poverty + under-18 + 65+ age cells
+    var_list = [
+        "NAME",
+        "B01003_001E",
+        "B25082_001E",
+        "B17001_001E",
+        "B17001_002E",
+        "B09001_001E",
+    ] + config.ACS_65_PLUS_CELLS
+    variables = ",".join(var_list)
     url = f"{base}?get={variables}&for=county:*&in=state:{state_fips}"
 
     api_key = os.environ.get("CENSUS_API_KEY", "")
@@ -70,7 +84,8 @@ def parse_acs_response(json_data: list, year: int) -> pd.DataFrame:
     -------
     pd.DataFrame
         DataFrame with columns: state_fips, county_fips, year, population,
-        agg_property_value, name.
+        agg_property_value, poverty_universe, poverty_count, pop_under_18,
+        pop_65_plus, name.
     """
     headers = json_data[0]
     rows = json_data[1:]
@@ -82,19 +97,34 @@ def parse_acs_response(json_data: list, year: int) -> pd.DataFrame:
         "NAME": "name",
         "B01003_001E": "population",
         "B25082_001E": "agg_property_value",
+        "B17001_001E": "poverty_universe",
+        "B17001_002E": "poverty_count",
+        "B09001_001E": "pop_under_18",
         "state": "state_fips",
         "county": "county_fips",
     })
 
     # Convert numeric columns from strings to numbers
-    df["population"] = pd.to_numeric(df["population"], errors="coerce")
-    df["agg_property_value"] = pd.to_numeric(df["agg_property_value"], errors="coerce")
+    numeric_cols = ["population", "agg_property_value",
+                    "poverty_universe", "poverty_count", "pop_under_18"]
+    for col in numeric_cols:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    # Convert the 12 age-65+ cells to numeric and sum them
+    age_65_cols = config.ACS_65_PLUS_CELLS
+    for col in age_65_cols:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+    df["pop_65_plus"] = df[age_65_cols].sum(axis=1)
 
     # Add year column
     df["year"] = year
 
     # Select and order columns
-    df = df[["state_fips", "county_fips", "year", "population", "agg_property_value", "name"]]
+    df = df[[
+        "state_fips", "county_fips", "year", "population",
+        "agg_property_value", "poverty_universe", "poverty_count",
+        "pop_under_18", "pop_65_plus", "name",
+    ]]
 
     return df
 
@@ -157,7 +187,11 @@ def fetch_demographics(
     if not all_frames:
         print("WARNING: No data fetched.")
         return pd.DataFrame(
-            columns=["state_fips", "county_fips", "year", "population", "agg_property_value", "name"]
+            columns=[
+                "state_fips", "county_fips", "year", "population",
+                "agg_property_value", "poverty_universe", "poverty_count",
+                "pop_under_18", "pop_65_plus", "name",
+            ]
         )
 
     result = pd.concat(all_frames, ignore_index=True)
