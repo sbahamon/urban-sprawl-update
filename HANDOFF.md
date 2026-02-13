@@ -3,13 +3,17 @@
 ## What This Is
 A modern replication of the 2003 academic paper "Urban Sprawl and the Cost of Public Services" (Carruthers & Ulfarsson). The original paper analyzed how urban development patterns affect 12 categories of public expenditure across 283 US metropolitan counties using 1982-92 data. We replicated this with 2012-2022 Census data and a 6-specification regression ladder, plus 4 robustness checks from a second external audit.
 
+Built by a non-academic researcher with [Claude Code](https://claude.ai/claude-code) and curiosity.
+
 ## Project Status
-- **383 tests passing** (`uv run pytest tests/ -v`)
+- **393 tests passing** (`uv run pytest tests/ -v`)
 - **Panel**: 1,148 rows (393 counties in 2012/2017, 362 in 2022), 74 columns, CPI-deflated to real 2022 dollars, time-varying land area
 - **Regressions**: 72 main regressions (12 categories × 6 specs) + 32 robustness regressions (4 checks × 4 categories × 2 specs), all successful
 - **Dashboard**: `output/dashboard.html` — spec ladder table, standardized effects, zero counts, robustness section, associational language
-- **Methodology page**: `output/methodology.html` — 9 sections including robustness checks
-- **Git**: 2 commits on `main` branch. Robustness work is uncommitted.
+- **Methodology page**: `output/methodology.html` — 9 sections including robustness checks, notes non-academic + Claude Code authorship
+- **Reproducibility guide**: `output/reproducibility.html` — 8-section human researcher guide
+- **Agent guide**: `reproducibility.md` — comprehensive AI agent walkthrough
+- **Git**: 3 commits on `main` branch. All work committed.
 
 ## Completed Work: Robustness Checks (from second audit)
 
@@ -38,6 +42,8 @@ A second external audit (`urban-sprawl-new-critiques.md`) was reviewed. All plan
 
 ### Configuration & Docs
 - `CLAUDE.md` — Project conventions for AI agents (read this first)
+- `reproducibility.md` — Comprehensive architecture and reproduction guide for AI agents
+- `README.md` — Project landing page with quick start
 - `config.py` — FIPS codes, item code mappings, API variables, CPI deflators, URLs, path constants
 - `pyproject.toml` — uv-managed Python project (all deps declared here)
 - `urban-sprawl.pdf` — The original 2003 paper (20 pages)
@@ -59,8 +65,9 @@ Each has an importable module + numbered entry point:
 | `20_run_regressions.py` | `run_regressions.py` | 6-spec ladder × 12 categories + 4 robustness checks | `data/final/regression_results.json` |
 | `30_build_dashboard.py` | `build_dashboard.py` | Generates interactive HTML dashboard with robustness section | `output/dashboard.html` |
 | — | `build_methodology.py` | Generates methodology reference page (9 sections) | `output/methodology.html` |
+| `31_build_reproducibility.py` | `build_reproducibility.py` | Generates reproducibility guide (8 sections) | `output/reproducibility.html` |
 
-### Tests (in `tests/`, 383 total)
+### Tests (in `tests/`, 393 total)
 | Test File | Count | What It Tests |
 |-----------|-------|---------------|
 | `test_fetch_demographics.py` | 27 | ACS API, 2012 year, poverty/age variables |
@@ -73,6 +80,7 @@ Each has an importable module + numbered entry point:
 | `test_run_regressions.py` | 50 | Spec ladder (6 specs), county FE, clustered SE, log1p, robustness checks |
 | `test_build_dashboard.py` | 12 | Spec ladder table, zero counts, standardized effects, robustness section |
 | `test_build_methodology.py` | 6 | All 9 sections, spec descriptions, equation, links |
+| `test_build_reproducibility.py` | 10 | 8 section IDs, links, self-contained, no secrets, pipeline commands |
 
 ### Test Fixtures (in `data/fixtures/`)
 - `sample_acs_response.json` — ACS API mock (includes poverty/age variables)

@@ -3,6 +3,7 @@
 ## What this is
 Modern replication of Carruthers & Ulfarsson (2003) "Urban Sprawl and the Cost of Public Services".
 Updating the analysis from 1982-92 data to 2012-2022 using Census Bureau data.
+Built by a non-academic researcher with Claude Code and curiosity.
 Original paper: urban-sprawl.pdf in project root.
 
 For comprehensive architecture and reproducibility guide, see `reproducibility.md`.

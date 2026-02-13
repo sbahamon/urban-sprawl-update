@@ -1333,6 +1333,8 @@ def _assemble_html(
 <div class="footer">
     Urban Sprawl Replication Project &mdash; Replication of Carruthers &amp; Ulfarsson (2003)
     &mdash; Data: 2012, 2017, &amp; 2022 Census of Governments &mdash; Real 2022 Dollars
+    <br>
+    Built with <a href="https://claude.ai/claude-code" style="color:var(--ink-muted);text-decoration:underline;">Claude Code</a> and curiosity
 </div>
 
 <script>

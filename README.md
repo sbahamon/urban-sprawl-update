@@ -4,6 +4,8 @@ Modern replication and update of Carruthers & Ulfarsson (2003) "Urban Sprawl and
 
 This project re-estimates the relationship between urban density and per capita public service costs using 2012–2022 Census Bureau data across 14 fast-growing US states (~394 metropolitan counties, 1,148 county-year observations).
 
+Built by a non-academic researcher with [Claude Code](https://claude.ai/claude-code) and curiosity.
+
 ## Key Finding
 
 The density–spending relationship is **specification-sensitive**. The original paper found higher density associated with lower per capita costs for most services. In the updated 2012–2022 panel, the density coefficient varies substantially across a 6-specification robustness ladder — highlighting the importance of testing multiple model configurations rather than relying on a single specification.
@@ -63,6 +65,10 @@ uv run pytest tests/ -v    # 383+ tests
 ## Citation
 
 > Carruthers, J. I., & Ulfarsson, G. F. (2003). Urban sprawl and the cost of public services. *Journal of Planning Education and Research*, 23(1), 53–71.
+
+## How This Was Built
+
+This entire project — data pipeline, panel construction, 104 regressions, interactive dashboard, and documentation — was built by a non-academic researcher through human–AI collaboration using [Claude Code](https://claude.ai/claude-code). Every methodological choice, specification design, and interpretation was made with careful attention to the original paper's approach and the conventions of applied economics. The code, data, and results are fully reproducible and open for scrutiny.
 
 ## For AI Agents
 

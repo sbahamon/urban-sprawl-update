@@ -1,6 +1,6 @@
 # Reproducibility Guide
 
-A comprehensive walkthrough for a fresh Claude Code instance to reproduce the entire Urban Sprawl Replication project from zero.
+A comprehensive walkthrough for reproducing the entire Urban Sprawl Replication project from zero. This project was built by a non-academic researcher using [Claude Code](https://claude.ai/claude-code) and curiosity — every step is documented for full transparency and reproducibility.
 
 ---
 
