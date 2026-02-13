@@ -202,3 +202,10 @@ def test_methodology_link_in_dashboard(dashboard_html: str):
     assert "methodology.html" in dashboard_html, (
         "Dashboard does not contain a link to methodology.html"
     )
+
+
+def test_robustness_section_present(dashboard_html: str):
+    """Verify the robustness checks section is present in the HTML."""
+    assert "robustness-section" in dashboard_html, (
+        "Robustness section (id='robustness-section') not found in dashboard"
+    )

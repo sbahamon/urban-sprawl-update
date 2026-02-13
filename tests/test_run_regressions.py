@@ -33,6 +33,7 @@ from scripts.run_regressions import (
     run_all_regressions,
     build_full_output,
     compute_zero_counts,
+    run_robustness_checks,
 )
 from config import EXPENDITURE_CATEGORIES
 
@@ -118,6 +119,15 @@ def synthetic_panel():
     # Add year dummies (2012 omitted)
     df["year_2017"] = (df["year"] == 2017).astype(int)
     df["year_2022"] = (df["year"] == 2022).astype(int)
+
+    # Add robustness columns so build_full_output works
+    county_year_counts = df.groupby("county_id")["year"].nunique()
+    balanced = county_year_counts[county_year_counts == 3].index
+    df["in_balanced_panel"] = df["county_id"].isin(balanced)
+    static_land = df[df["year"] == 2022].set_index("county_id")["urban_land_acres"]
+    df["urban_land_acres_static"] = df["county_id"].map(static_land)
+    df["density_static"] = df["density"] * df["urban_land_acres"] / df["urban_land_acres_static"]
+    df["property_value_per_acre_static"] = df["property_value_per_acre"] * df["urban_land_acres"] / df["urban_land_acres_static"]
 
     return df
 
@@ -659,3 +669,61 @@ class TestTwelveModelsRun:
             for spec_id in SPEC_CONFIGS:
                 assert spec_id in results[cat]
                 assert results[cat][spec_id]["n_obs"] > 0
+
+
+# ---------------------------------------------------------------------------
+# Tests: Robustness Checks
+# ---------------------------------------------------------------------------
+
+class TestRobustnessChecks:
+    """Verify robustness checks output structure and content."""
+
+    @pytest.fixture
+    def robustness_panel(self, synthetic_panel):
+        """Synthetic panel already has robustness columns; return a copy."""
+        return synthetic_panel.copy()
+
+    def test_robustness_output_has_4_checks(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        assert "balanced_panel" in result
+        assert "min_land_threshold" in result
+        assert "winsorized_density" in result
+        assert "static_ua_vintage" in result
+
+    def test_balanced_panel_has_results(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        bp = result["balanced_panel"]
+        assert "description" in bp
+        assert "n_counties" in bp
+        assert "results" in bp
+        for cat in ["total_direct", "roadways", "sewerage", "police_protection"]:
+            assert cat in bp["results"]
+            for spec in ["spec_1", "spec_3"]:
+                assert spec in bp["results"][cat]
+
+    def test_min_land_threshold_has_n_excluded(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        assert "n_excluded" in result["min_land_threshold"]
+
+    def test_winsorized_has_cutoffs(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        assert "cutoffs" in result["winsorized_density"]
+        assert "p1" in result["winsorized_density"]["cutoffs"]
+        assert "p99" in result["winsorized_density"]["cutoffs"]
+
+    def test_static_ua_has_results(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        sua = result["static_ua_vintage"]
+        assert "results" in sua
+        for cat in ["total_direct", "roadways", "sewerage", "police_protection"]:
+            assert cat in sua["results"]
+
+    def test_robustness_in_full_output(self, robustness_panel):
+        output = build_full_output(robustness_panel)
+        assert "robustness" in output
+
+    def test_robustness_results_have_coefficients(self, robustness_panel):
+        result = run_robustness_checks(robustness_panel)
+        bp_result = result["balanced_panel"]["results"]["total_direct"]["spec_1"]
+        assert "coefficients" in bp_result
+        assert "n_obs" in bp_result

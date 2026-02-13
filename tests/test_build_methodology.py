@@ -55,7 +55,7 @@ def test_methodology_html_created(methodology_file: Path):
 
 
 def test_methodology_contains_all_sections(methodology_html: str):
-    """Verify all 8 section IDs are present in the HTML."""
+    """Verify all 9 section IDs are present in the HTML."""
     required_sections = [
         "original-study",
         "replication",
@@ -65,6 +65,7 @@ def test_methodology_contains_all_sections(methodology_html: str):
         "land-area",
         "data-sources",
         "limitations",
+        "robustness-checks",
     ]
     for section_id in required_sections:
         assert f'id="{section_id}"' in methodology_html, (

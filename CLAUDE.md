@@ -2,8 +2,10 @@
 
 ## What this is
 Modern replication of Carruthers & Ulfarsson (2003) "Urban Sprawl and the Cost of Public Services".
-Updating the analysis from 1982-92 data to 2017-2022 using Census Bureau data.
+Updating the analysis from 1982-92 data to 2012-2022 using Census Bureau data.
 Original paper: urban-sprawl.pdf in project root.
+
+For comprehensive architecture and reproducibility guide, see `reproducibility.md`.
 
 ## Python environment
 - ALL Python must run through uv. NEVER install to system Python.
@@ -21,7 +23,7 @@ For every module:
 ## Key files
 - config.py: FIPS codes, item code mappings, API variable codes
 - Census API key: available as CENSUS_API_KEY env var (set in ~/.claude/settings.json)
-- Plan: ~/.claude/plans/melodic-dancing-breeze.md (full implementation plan)
+- reproducibility.md: comprehensive architecture and reproduction guide
 
 ## Data flow
 scripts/01-06 fetch raw data → data/raw/

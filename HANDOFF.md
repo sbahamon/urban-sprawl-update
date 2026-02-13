@@ -1,58 +1,88 @@
 # AI Handoff Document — Urban Sprawl Replication Project
 
 ## What This Is
-A modern replication of the 2003 academic paper "Urban Sprawl and the Cost of Public Services" (Carruthers & Ulfarsson). The original paper analyzed how urban development patterns affect 12 categories of public expenditure across 283 US metropolitan counties using 1982-92 data. We replicated this with 2017-2022 Census data.
+A modern replication of the 2003 academic paper "Urban Sprawl and the Cost of Public Services" (Carruthers & Ulfarsson). The original paper analyzed how urban development patterns affect 12 categories of public expenditure across 283 US metropolitan counties using 1982-92 data. We replicated this with 2012-2022 Census data and a 6-specification regression ladder, plus 4 robustness checks from a second external audit.
 
-## Project Status: Steps 1-6 COMPLETE (methodology upgrade complete)
-- 359 tests passing, 0 failures
-- Panel: 1,148 rows (393 counties x 3 years), 70 columns, CPI-deflated, time-varying land area
-- Regressions: 72 regressions (12 categories x 6 spec ladder), all successful
-- Dashboard: fully updated with spec ladder table, standardized effects, zero counts, associational language
+## Project Status
+- **383 tests passing** (`uv run pytest tests/ -v`)
+- **Panel**: 1,148 rows (393 counties in 2012/2017, 362 in 2022), 74 columns, CPI-deflated to real 2022 dollars, time-varying land area
+- **Regressions**: 72 main regressions (12 categories × 6 specs) + 32 robustness regressions (4 checks × 4 categories × 2 specs), all successful
+- **Dashboard**: `output/dashboard.html` — spec ladder table, standardized effects, zero counts, robustness section, associational language
+- **Methodology page**: `output/methodology.html` — 9 sections including robustness checks
+- **Git**: 2 commits on `main` branch. Robustness work is uncommitted.
+
+## Completed Work: Robustness Checks (from second audit)
+
+A second external audit (`urban-sprawl-new-critiques.md`) was reviewed. All planned robustness checks and documentation fixes are now **implemented**:
+
+### Code changes (completed):
+1. **Balanced panel robustness** — `in_balanced_panel` column in panel; re-runs Specs 1 & 3 on counties in all 3 years for total_direct, roadways, sewerage, police_protection
+2. **Density outlier handling** — Excludes counties with <640 urban acres (1 sq mi); winsorizes density at 1/99 percentiles
+3. **Single-UA-vintage robustness** — `urban_land_acres_static`, `density_static`, `property_value_per_acre_static` columns use 2020 UA for all years
+
+### Documentation fixes (completed):
+4. **Static CBSA labeling** — Notes in dashboard summary stats and methodology limitations
+5. **Property value naming** — Renamed to "Owner-Occupied Housing Value / Urban Acre" in dashboard and methodology
+6. **Panel year consistency** — Fixed "2017-2022" to "2012-2022" in CLAUDE.md
+
+### What we pushed back on (do NOT implement):
+- Year-specific CBSA delineations (standard practice is single delineation)
+- PPML estimator (log1p in Spec 4 is sufficient)
+- NLCD raster processing (heavy GIS, rejected twice)
+- Service output measures (would need crime data, road miles, etc.)
+- IV/lagged revenue (no credible instruments)
+- Adding 2007 panel year (format compatibility issues)
+- Network/sprawl proxies (not in original paper)
 
 ## Key Files
 
 ### Configuration & Docs
 - `CLAUDE.md` — Project conventions for AI agents (read this first)
-- `config.py` — FIPS codes, item code mappings, API variables, path constants
+- `config.py` — FIPS codes, item code mappings, API variables, CPI deflators, URLs, path constants
 - `pyproject.toml` — uv-managed Python project (all deps declared here)
-- `~/.claude/plans/melodic-dancing-breeze.md` — Full implementation plan
 - `urban-sprawl.pdf` — The original 2003 paper (20 pages)
+- `urban-sprawl-methods-audit.md` — First external methods audit (recommendations implemented)
+- `urban-sprawl-new-critiques.md` — Second external audit (robustness checks implemented)
 
 ### Data Pipeline Scripts (in `scripts/`)
 Each has an importable module + numbered entry point:
 
 | Script | Module | Purpose | Output |
 |--------|--------|---------|--------|
-| `01_fetch_demographics.py` | `fetch_demographics.py` | Census ACS API: population, property values | `data/raw/acs_demographics.csv` (2,020 rows) |
-| `02_fetch_employment.py` | `fetch_employment.py` | Census CBP API: county employment | `data/raw/cbp_employment.csv` (2,018 rows) |
-| `03_fetch_gov_finance.py` | `fetch_gov_finance.py` | Census of Govts bulk files: 12 expenditure + 2 revenue categories | `data/raw/gov_finance.csv` (2,048 rows) |
-| `04_fetch_gov_org.py` | `fetch_gov_org.py` | Census of Govts org files: municipal + special district counts | `data/raw/gov_org.csv` (2,020 rows) |
-| `05_fetch_land_area.py` | `fetch_land_area.py` | Census Gazetteer + Urban/Rural files: land area in acres | `data/raw/land_area.csv` (1,010 rows) |
+| `01_fetch_demographics.py` | `fetch_demographics.py` | Census ACS API: population, property values, poverty, age | `data/raw/acs_demographics.csv` (3,030 rows) |
+| `02_fetch_employment.py` | `fetch_employment.py` | Census CBP API: county employment (NAICS2012 for 2012, NAICS2017 for 2017/2022) | `data/raw/cbp_employment.csv` (3,027 rows) |
+| `03_fetch_gov_finance.py` | `fetch_gov_finance.py` | Census of Govts bulk files: 12 expenditure + 2 revenue categories (2012 uses crosswalk for FIPS) | `data/raw/gov_finance.csv` (3,072 rows) |
+| `04_fetch_gov_org.py` | `fetch_gov_org.py` | Census of Govts org files: municipal + special district counts | `data/raw/gov_org.csv` (3,030 rows) |
+| `05_fetch_land_area.py` | `fetch_land_area.py` | 2010+2020 Gazetteer + Urban/Rural files: time-varying land area | `data/raw/land_area.csv` (3,030 rows, with year column) |
 | `06_fetch_metro_defs.py` | `fetch_metro_defs.py` | CBSA delineation: metro classification + central city indicator | `data/raw/cbsa_defs.csv` (425 rows) |
-| `10_build_panel.py` | `build_panel.py` | Merges all 6 sources, constructs derived variables | `data/final/analysis_panel.csv` + `.parquet` (1,148 rows, 70 cols) |
-| `20_run_regressions.py` | `run_regressions.py` | 6-spec ladder x 12 categories = 72 OLS regressions | `data/final/regression_results.json` |
-| `30_build_dashboard.py` | `build_dashboard.py` | Generates interactive HTML dashboard | `output/dashboard.html` |
+| `10_build_panel.py` | `build_panel.py` | Merges all 6 sources, CPI deflation, derived variables, robustness columns | `data/final/analysis_panel.csv` + `.parquet` (1,148 rows, 74 cols) |
+| `20_run_regressions.py` | `run_regressions.py` | 6-spec ladder × 12 categories + 4 robustness checks | `data/final/regression_results.json` |
+| `30_build_dashboard.py` | `build_dashboard.py` | Generates interactive HTML dashboard with robustness section | `output/dashboard.html` |
+| — | `build_methodology.py` | Generates methodology reference page (9 sections) | `output/methodology.html` |
 
-### Tests (in `tests/`, 227 total)
+### Tests (in `tests/`, 383 total)
 | Test File | Count | What It Tests |
 |-----------|-------|---------------|
-| `test_fetch_demographics.py` | 15 | ACS API URL construction, response parsing, data types |
-| `test_fetch_employment.py` | 15 | CBP API, suppressed data handling |
-| `test_fetch_gov_finance.py` | 43 | Fixed-width file parsing, gov ID extraction, item code mapping, county aggregation |
-| `test_fetch_gov_org.py` | 20 | Org file parsing, government type counts |
-| `test_fetch_land_area.py` | 41 | Gazetteer + Urban/Rural parsing, sqm-to-acres conversion |
-| `test_fetch_metro_defs.py` | 44 | CBSA delineation parsing, metro filter, central city indicator |
-| `test_build_panel.py` | 30 | Merge logic, all derived variable calculations, filtering |
-| `test_run_regressions.py` | 43 | Spec ladder (6 specs), county FE, clustered SE, log1p, revenue exclusion, standardized coefficients, zero counts |
-| `test_build_dashboard.py` | 10 | HTML output, Plotly presence, all 12 models, spec ladder, zero counts, standardized effects, associational language |
+| `test_fetch_demographics.py` | 27 | ACS API, 2012 year, poverty/age variables |
+| `test_fetch_employment.py` | 22 | CBP API, NAICS2012 handling, suppressed data |
+| `test_fetch_gov_finance.py` | 54 | Fixed-width parsing, 2012 format + crosswalk, county aggregation |
+| `test_fetch_gov_org.py` | 27 | Org file parsing, 2012 format, government type counts |
+| `test_fetch_land_area.py` | 70 | 2010+2020 UA parsing, time-varying output, Gazetteer |
+| `test_fetch_metro_defs.py` | 44 | CBSA delineation parsing, metro filter, central city |
+| `test_build_panel.py` | 71 | CPI deflation, time-varying land, poverty/age, balanced panel, static UA columns |
+| `test_run_regressions.py` | 50 | Spec ladder (6 specs), county FE, clustered SE, log1p, robustness checks |
+| `test_build_dashboard.py` | 12 | Spec ladder table, zero counts, standardized effects, robustness section |
+| `test_build_methodology.py` | 6 | All 9 sections, spec descriptions, equation, links |
 
 ### Test Fixtures (in `data/fixtures/`)
-Small sample files for offline testing — no network needed:
-- `sample_acs_response.json`, `sample_cbp_response.json`
-- `sample_gov_finance.txt`, `sample_gov_org.csv`
-- `sample_gazetteer.csv`, `sample_urban_rural.csv`
-- `sample_cbsa_delineation.csv`
-- `sample_panel_inputs/` (directory with 6 mini CSVs for panel merge tests)
+- `sample_acs_response.json` — ACS API mock (includes poverty/age variables)
+- `sample_cbp_response.json` — CBP API mock
+- `sample_gov_finance.txt` — Gov finance fixed-width mock
+- `sample_gov_org.csv` — Gov org mock
+- `sample_gazetteer.csv`, `sample_gazetteer_2010.csv` — 2020 and 2010 Gazetteer mocks
+- `sample_urban_rural.csv`, `sample_urban_rural_2010.csv` — 2020 and 2010 UA-county mocks
+- `sample_cbsa_delineation.csv` — CBSA mock
+- `sample_panel_inputs/` — 6 mini CSVs for panel merge tests (all include 2012 + new columns)
 
 ## Environment
 - Python managed by `uv` — NEVER install to system Python
@@ -63,39 +93,61 @@ Small sample files for offline testing — no network needed:
 ## The 14 States
 AZ(04) CA(06) CO(08) FL(12) GA(13) ID(16) NV(32) NM(35) NC(37) OR(41) TN(47) TX(48) UT(49) WA(53)
 
-## Key Research Finding
-The paper's central claim — that density reduces per capita public service costs — **does not replicate** with 2017-2022 data. Density coefficients are near-zero or slightly positive for most services. The one exception: **other transportation** still rises with density (coef: +0.105, virtually identical to original +0.10). Revenue variables remain robustly positive across all 12 models.
+## Key Research Findings
+1. The original paper's central claim — that density reduces per capita public service costs — **does not replicate** with 2012-2022 data.
+2. **Specification sensitivity**: Density coefficients are weakly negative with state FE (Spec 1) but flip positive or go to zero with county FE (Specs 2-3). This suggests the original finding was driven by unobserved county-level confounders, not density itself.
+3. **Revenue endogeneity matters**: Excluding revenue controls (Spec 5) shifts density coefficients, confirming the audit's concern about budget simultaneity.
+4. **Poverty controls**: Adding poverty_rate barely changes the density coefficient (Spec 2→3), meaning density and poverty are more orthogonal than expected. However, poverty IS significant for police and total spending in state FE specs.
+5. **Robustness checks confirm fragility**: Balanced panel, outlier handling, and static-UA-vintage checks all show the density coefficient remains unstable across specifications.
+6. All results use **associational language** — no causal claims without a credible identification strategy.
 
 ## The Model — Spec Ladder (6 specifications)
 ```
-ln(per_capita_expenditure_it) = a + FE + beta * X_it + epsilon_it
+ln(per_capita_expenditure_it) = α + FE + β·X_it + ε_it
 ```
-- 12 dependent variables (expenditure categories), each gets 6 OLS regression specs
-- **Spec 1**: State FE + Year FE, HC1 SE, ln(y) drop zeros, with revenue (baseline — matches original paper)
-- **Spec 2**: County FE + Year FE, Clustered SE, ln(y) drop zeros, with revenue
-- **Spec 3**: County FE + Year FE, Clustered SE, ln(y) drop zeros, with revenue + extra controls (poverty, age)
-- **Spec 4**: County FE + Year FE, Clustered SE, ln(1+y) keep zeros, with revenue + extra controls
-- **Spec 5**: County FE + Year FE, Clustered SE, ln(y) drop zeros, NO revenue + extra controls (exogeneity test)
-- **Spec 6**: State FE + Year FE, HC1 SE, ln(y) drop zeros, with revenue + extra controls
+| Spec | FE | SE | DV | Revenue | Extra Controls | Purpose |
+|------|----|----|----|----|----|----|
+| 1 | State + Year | HC1 | ln(y), drop zeros | Yes | No | Baseline (original paper match) |
+| 2 | County + Year | Clustered | ln(y), drop zeros | Yes | No | County FE upgrade |
+| 3 | County + Year | Clustered | ln(y), drop zeros | Yes | Yes | With need controls |
+| 4 | County + Year | Clustered | ln(1+y) | Yes | Yes | Zero-inclusive |
+| 5 | County + Year | Clustered | ln(y), drop zeros | No | Yes | Revenue exogeneity test |
+| 6 | State + Year | HC1 | ln(y), drop zeros | Yes | Yes | State FE + new controls |
+
 - Base IVs: density, urban_land_acres, property_value_per_acre, per_capita_municipal_govts, per_capita_special_districts, central_city
 - Revenue controls (Specs 1-4, 6): per_capita_local_tax_revenue, per_capita_intergov_revenue
 - Extra controls (Specs 3-6): poverty_rate, pct_under_18, pct_65_plus
-- State FE: TX omitted as reference; County FE: ~394 county dummies
-- Year FE: 2012 omitted as reference; year_2017, year_2022 dummies
+- State FE: TX omitted; County FE: ~394 dummies; Year FE: 2012 omitted (year_2017, year_2022)
 
-## Recent Changes
-- **Step 6 complete**: Rewrote `scripts/build_dashboard.py` to use the new regression output structure. Dashboard now includes: (1) spec ladder comparison table with category dropdown, (2) density coefficient bar chart with 95% CI error bars, (3) standardized effects section (+1 SD density change), (4) zero counts table, (5) original vs updated comparison table, (6) key findings with associational language only. All 359 tests pass.
-- **Step 5 complete**: Rewrote `scripts/run_regressions.py` with 6-spec ladder. Now runs 72 regressions (12 categories x 6 specs). All 72 succeed on real data. Output format: `{specs: {...}, results: {cat: {spec_id: result}}, original_coefficients: {...}, zero_counts: {...}}`.
+## Robustness Checks (4 checks × 4 categories × 2 specs = 32 regressions)
+
+| Check | Description | Re-runs |
+|-------|-------------|---------|
+| Balanced panel | Restrict to counties present in all 3 years | Specs 1 & 3 on total_direct, roadways, sewerage, police_protection |
+| Min land threshold | Exclude counties with <640 urban acres (1 sq mi) | Same |
+| Winsorized density | Clip density at 1st/99th percentiles | Same |
+| Static UA vintage | Use 2020 UA land area for all years (time-invariant) | Same |
+
+Panel columns added: `in_balanced_panel`, `urban_land_acres_static`, `density_static`, `property_value_per_acre_static`
+
+## CPI Deflation
+All dollar amounts deflated to real 2022 dollars before per-capita calculation.
+- 2012: ×1.2900 (CPI-U 229.594)
+- 2017: ×1.2083 (CPI-U 245.120)
+- 2022: ×1.0000 (CPI-U 296.171)
+
+## Time-Varying Land Area
+- 2012/2017: 2010 Urban Area-County relationship file
+- 2022: 2020 Urban Area-County relationship file
+- 830 of 1,010 counties show different urban land values between vintages
 
 ## Known Limitations
-1. Property values: ACS self-reported market value vs. original's assessed value
-2. Urbanized land area: Census Urban/Rural classification vs. original's USDA NRI
-3. Employment: CBP single-week snapshot vs. original's likely annual average
-4. Time period: 2017-2022 vs. 1982-92 (this is the point of the update)
-5. County sample: 362 metro counties in modern CBSA defs vs. original's 283 in 1990s defs
-6. Gov finance amounts are in thousands of dollars in raw Census files — the panel build script multiplies by 1000
-
-## Potential Next Steps
-- Add maps (choropleth of density/expenditure by county)
-- Compare to Harvard Dataverse Government Finance Database for validation
-- Git init and commit
+1. Property values: ACS owner-occupied housing value (omits commercial/rental) vs original's assessed value
+2. Urbanized land area: Census UA boundaries vs original's USDA NRI; 2010→2020 UA switch introduces definitional break
+3. Employment: CBP single-week snapshot vs original's likely annual average
+4. T=3 panel is thin for county FE identification
+5. CBSA definitions: 2023 delineations applied uniformly to all years (counties may have changed metro status)
+6. Unbalanced panel: 2022 has fewer counties (362) than 2012/2017 (393) due to different UA vintages
+7. Gov finance amounts are in thousands of dollars in raw Census files — multiplied by 1000 in panel build
+8. Revenue controls are endogenous (addressed via Spec 5 but not fully resolved)
+9. No causal identification strategy — all results are conditional correlations

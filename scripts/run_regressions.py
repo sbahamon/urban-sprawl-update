@@ -72,6 +72,11 @@ REFERENCE_YEAR: int = 2012       # First period is omitted
 # Year dummy columns already in the panel
 YEAR_DUMMY_COLS: list[str] = ["year_2017", "year_2022"]
 
+# Robustness check configuration
+ROBUSTNESS_CATEGORIES = ["total_direct", "roadways", "sewerage", "police_protection"]
+ROBUSTNESS_SPECS = ["spec_1", "spec_3"]
+MIN_URBAN_LAND_THRESHOLD = 640  # 1 square mile in acres
+
 # ---------------------------------------------------------------------------
 # Spec Ladder Configuration
 # ---------------------------------------------------------------------------
@@ -435,6 +440,92 @@ def compute_zero_counts(
     return counts
 
 
+def run_robustness_checks(
+    panel: pd.DataFrame,
+) -> dict[str, Any]:
+    """
+    Run 4 robustness checks, each re-running Specs 1 and 3 on 4 key categories.
+
+    Checks:
+    1. balanced_panel: Filter to in_balanced_panel == True
+    2. min_land_threshold: Exclude rows where urban_land_acres < 640
+    3. winsorized_density: Clip density at 1st/99th percentiles
+    4. static_ua_vintage: Replace density/land/property with static versions
+
+    Parameters
+    ----------
+    panel : pd.DataFrame
+        The full analysis panel with robustness columns.
+
+    Returns
+    -------
+    dict
+        {check_name: {description, n_counties, results, ...}}
+    """
+    robustness_results: dict[str, Any] = {}
+
+    def _run_specs(subset: pd.DataFrame) -> dict[str, dict[str, Any]]:
+        """Run ROBUSTNESS_SPECS on ROBUSTNESS_CATEGORIES for a given subset."""
+        results: dict[str, dict[str, Any]] = {}
+        for cat in ROBUSTNESS_CATEGORIES:
+            results[cat] = {}
+            for spec_id in ROBUSTNESS_SPECS:
+                results[cat][spec_id] = run_single_spec(subset, cat, spec_id)
+        return results
+
+    # 1. Balanced panel
+    bp_subset = panel[panel["in_balanced_panel"] == True].copy()
+    robustness_results["balanced_panel"] = {
+        "description": "Restricted to counties appearing in all 3 years",
+        "n_counties": int(bp_subset["county_id"].nunique()),
+        "results": _run_specs(bp_subset),
+    }
+
+    # 2. Minimum land threshold
+    excluded_mask = panel["urban_land_acres"] < MIN_URBAN_LAND_THRESHOLD
+    ml_subset = panel[~excluded_mask].copy()
+    robustness_results["min_land_threshold"] = {
+        "description": f"Excluded counties with urban_land_acres < {MIN_URBAN_LAND_THRESHOLD} acres (1 sq mile)",
+        "n_counties": int(ml_subset["county_id"].nunique()),
+        "n_excluded": int(excluded_mask.sum()),
+        "results": _run_specs(ml_subset),
+    }
+
+    # 3. Winsorized density
+    wd_subset = panel.copy()
+    p1 = float(np.percentile(wd_subset["density"].dropna(), 1))
+    p99 = float(np.percentile(wd_subset["density"].dropna(), 99))
+    wd_subset["density"] = wd_subset["density"].clip(lower=p1, upper=p99)
+    robustness_results["winsorized_density"] = {
+        "description": "Density clipped at 1st and 99th percentiles",
+        "n_counties": int(wd_subset["county_id"].nunique()),
+        "cutoffs": {"p1": p1, "p99": p99},
+        "results": _run_specs(wd_subset),
+    }
+
+    # 4. Static UA vintage
+    sua_subset = panel.copy()
+    sua_subset["density"] = sua_subset["density_static"]
+    sua_subset["urban_land_acres"] = sua_subset["urban_land_acres_static"]
+    sua_subset["property_value_per_acre"] = sua_subset["property_value_per_acre_static"]
+    sua_subset = sua_subset.dropna(
+        subset=["density", "urban_land_acres", "property_value_per_acre"]
+    ).copy()
+    # Also remove rows with inf values (e.g., density_static = inf when urban_land_acres_static = 0)
+    sua_subset = sua_subset[
+        np.isfinite(sua_subset["density"])
+        & np.isfinite(sua_subset["urban_land_acres"])
+        & np.isfinite(sua_subset["property_value_per_acre"])
+    ].copy()
+    robustness_results["static_ua_vintage"] = {
+        "description": "Using 2020 UA vintage (2022 values) for density, land area, and property value per acre",
+        "n_counties": int(sua_subset["county_id"].nunique()),
+        "results": _run_specs(sua_subset),
+    }
+
+    return robustness_results
+
+
 def build_full_output(
     panel: pd.DataFrame,
 ) -> dict[str, Any]:
@@ -450,6 +541,7 @@ def build_full_output(
     """
     regression_results = run_all_regressions(panel)
     zero_counts = compute_zero_counts(panel)
+    robustness = run_robustness_checks(panel)
 
     return {
         "specs": {
@@ -469,6 +561,7 @@ def build_full_output(
             "density_coefficients": ORIGINAL_DENSITY_COEFFICIENTS,
         },
         "zero_counts": zero_counts,
+        "robustness": robustness,
         "metadata": {
             "n_states": int(len(panel["state_fips"].unique())),
             "n_counties": int(

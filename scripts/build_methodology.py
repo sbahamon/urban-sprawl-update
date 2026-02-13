@@ -70,89 +70,142 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231C2431'/><rect x='4' y='14' width='6' height='14' rx='1' fill='%23B5432A'/><rect x='12' y='7' width='6' height='21' rx='1' fill='%23B5432A'/><rect x='20' y='11' width='8' height='17' rx='1' fill='%23B5432A'/></svg>">
     <title>Methodology &mdash; Urban Sprawl &amp; Public Service Costs</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        /* ===== CSS VARIABLES ===== */
         :root {
-            --primary: #1a2332;
-            --secondary: #2c3e50;
-            --accent: #3498db;
-            --bg: #f5f7fa;
-            --card-bg: #ffffff;
-            --text: #2c3e50;
-            --text-light: #7f8c8d;
-            --green: #27ae60;
-            --yellow: #f39c12;
-            --red: #e74c3c;
-            --border: #e1e8ed;
-            --blue-light: #ebf5fb;
+            --bg: #F6F4EF;
+            --bg-warm: #EDEAE2;
+            --card: #FFFFFF;
+            --ink: #1C2431;
+            --ink-light: #3D4A5C;
+            --ink-muted: #7A8494;
+            --ink-faint: #A8B1BD;
+            --accent: #B5432A;
+            --accent-soft: #F0E0DB;
+            --accent-dark: #8E3520;
+            --success: #2B7A4B;
+            --warning: #A67B1A;
+            --danger: #B5432A;
+            --border: #DDD6C9;
+            --border-light: #E8E3D9;
+            --blue-light: #EDF4F8;
+            --shadow-card: 0 1px 4px rgba(28, 36, 49, 0.04), 0 4px 16px rgba(28, 36, 49, 0.04);
+            --shadow-elevated: 0 2px 8px rgba(28, 36, 49, 0.06), 0 8px 32px rgba(28, 36, 49, 0.06);
         }
 
-        * {
+        /* ===== RESET ===== */
+        *, *::before, *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-                         'Helvetica Neue', Arial, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            line-height: 1.7;
+        html {
+            scroll-behavior: smooth;
         }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ===== ANIMATIONS ===== */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card {
+            animation: fadeInUp 0.5s ease both;
+        }
+        .card:nth-child(1) { animation-delay: 0.05s; }
+        .card:nth-child(2) { animation-delay: 0.10s; }
+        .card:nth-child(3) { animation-delay: 0.15s; }
+        .card:nth-child(4) { animation-delay: 0.20s; }
+        .card:nth-child(5) { animation-delay: 0.25s; }
+        .card:nth-child(6) { animation-delay: 0.30s; }
+        .card:nth-child(7) { animation-delay: 0.35s; }
+        .card:nth-child(8) { animation-delay: 0.40s; }
+        .card:nth-child(9) { animation-delay: 0.45s; }
 
         /* ===== HEADER ===== */
         .header {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            background-color: var(--ink);
+            background-image:
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 20px 20px;
             color: #fff;
-            padding: 2.5rem 2rem;
+            padding: 3rem 2rem 2.5rem;
             text-align: center;
         }
 
         .header h1 {
-            font-size: 2rem;
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 2.4rem;
             font-weight: 700;
             margin-bottom: 0.5rem;
+            letter-spacing: -0.01em;
         }
 
         .header .subtitle {
-            font-size: 1.05rem;
-            opacity: 0.85;
-            max-width: 750px;
-            margin: 0 auto 1rem;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 300;
+            font-size: 1rem;
+            opacity: 0.7;
+            max-width: 650px;
+            margin: 0 auto 1.5rem;
+            line-height: 1.6;
         }
 
         .header-nav {
             display: flex;
             justify-content: center;
-            gap: 1.5rem;
+            gap: 1rem;
             flex-wrap: wrap;
         }
 
         .header-nav a {
             color: rgba(255,255,255,0.9);
             text-decoration: none;
-            font-size: 0.95rem;
-            padding: 0.35rem 0.8rem;
-            border-radius: 4px;
-            transition: background 0.15s;
-        }
-
-        .header-nav a:hover {
-            background: rgba(255,255,255,0.15);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 500;
+            padding: 0.45rem 1.2rem;
+            border-radius: 100px;
+            transition: all 0.2s ease;
         }
 
         .header-nav a.back-link {
-            background: rgba(255,255,255,0.12);
-            font-weight: 600;
+            border: 1.5px solid rgba(255,255,255,0.3);
+            background: transparent;
+        }
+
+        .header-nav a.back-link:hover {
+            border-color: rgba(255,255,255,0.6);
+            background: rgba(255,255,255,0.08);
         }
 
         /* ===== LAYOUT ===== */
         .page-layout {
             display: flex;
-            max-width: 1100px;
+            max-width: 1120px;
             margin: 0 auto;
-            padding: 2rem 1.5rem;
+            padding: 2.5rem 1.5rem;
             gap: 2.5rem;
         }
 
@@ -161,24 +214,28 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
             position: sticky;
             top: 1.5rem;
             align-self: flex-start;
-            width: 220px;
-            min-width: 200px;
+            width: 230px;
+            min-width: 210px;
             flex-shrink: 0;
         }
 
         .sidebar-inner {
-            background: var(--card-bg);
+            background: var(--card);
             border-radius: 10px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-            padding: 1.25rem;
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-card);
+            padding: 1.25rem 1rem;
         }
 
         .sidebar h3 {
-            font-size: 0.82rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 600;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--text-light);
+            letter-spacing: 0.1em;
+            color: var(--ink-muted);
             margin-bottom: 0.75rem;
+            padding: 0 0.5rem;
         }
 
         .sidebar ul {
@@ -186,53 +243,82 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         }
 
         .sidebar ul li {
-            margin-bottom: 0.15rem;
+            margin-bottom: 1px;
         }
 
         .sidebar ul li a {
             display: block;
-            padding: 0.4rem 0.65rem;
-            font-size: 0.88rem;
-            color: var(--text);
+            padding: 0.45rem 0.65rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--ink-light);
             text-decoration: none;
-            border-radius: 5px;
-            transition: background 0.12s;
+            border-radius: 6px;
+            transition: all 0.15s ease;
         }
 
         .sidebar ul li a:hover {
-            background: var(--blue-light);
+            background: var(--accent-soft);
+            color: var(--accent-dark);
+        }
+
+        .sidebar ul li a.active {
+            background: var(--accent-soft);
             color: var(--accent);
+            font-weight: 500;
         }
 
         /* ===== MAIN CONTENT ===== */
         .content {
             flex: 1;
             min-width: 0;
-            max-width: 800px;
+            max-width: 820px;
         }
 
         .card {
-            background: var(--card-bg);
+            background: var(--card);
             border-radius: 10px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-card);
             margin-bottom: 2rem;
             overflow: hidden;
         }
 
         .card-header {
-            background: var(--secondary);
-            color: #fff;
-            padding: 1rem 1.5rem;
-            font-size: 1.15rem;
+            padding: 1.5rem 1.75rem 1rem;
+            position: relative;
+        }
+
+        .card-header .section-title {
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 1.3rem;
             font-weight: 600;
+            color: var(--ink);
+            display: inline-block;
+            padding-bottom: 0.5rem;
+        }
+
+        .card-header .section-title::after {
+            content: '';
+            display: block;
+            width: 60px;
+            height: 2px;
+            background: var(--accent);
+            margin-top: 0.4rem;
+            border-radius: 2px;
         }
 
         .card-body {
-            padding: 1.5rem 1.75rem;
+            padding: 0.5rem 1.75rem 1.75rem;
         }
 
         .card-body p {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            color: var(--ink-light);
             margin-bottom: 1rem;
+            line-height: 1.75;
         }
 
         .card-body p:last-child {
@@ -240,11 +326,12 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         }
 
         .card-body h3 {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: var(--secondary);
-            margin-top: 1.5rem;
-            margin-bottom: 0.5rem;
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 1.08rem;
+            font-weight: 600;
+            color: var(--ink);
+            margin-top: 1.75rem;
+            margin-bottom: 0.6rem;
         }
 
         .card-body h3:first-child {
@@ -257,7 +344,31 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         }
 
         .card-body li {
-            margin-bottom: 0.35rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            color: var(--ink-light);
+            margin-bottom: 0.4rem;
+            line-height: 1.7;
+        }
+
+        .card-body a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid var(--accent-soft);
+            transition: border-color 0.15s;
+        }
+
+        .card-body a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        .card-body strong {
+            color: var(--ink);
+            font-weight: 600;
+        }
+
+        .card-body em {
+            font-style: italic;
         }
 
         /* ===== TABLES ===== */
@@ -266,117 +377,149 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
             border-collapse: collapse;
             font-size: 0.88rem;
             margin-bottom: 1rem;
+            font-family: 'Outfit', sans-serif;
         }
 
         .data-table thead th {
-            background: var(--primary);
-            color: #fff;
-            padding: 0.7rem 0.8rem;
+            background: var(--bg);
+            color: var(--ink-muted);
+            padding: 0.7rem 0.85rem;
             text-align: left;
+            font-family: 'Outfit', sans-serif;
             font-weight: 600;
-            font-size: 0.82rem;
+            font-size: 0.72rem;
             text-transform: uppercase;
-            letter-spacing: 0.03em;
+            letter-spacing: 0.08em;
             white-space: nowrap;
+            border-bottom: 1px solid var(--border);
         }
 
         .data-table tbody td {
-            padding: 0.6rem 0.8rem;
-            border-bottom: 1px solid var(--border);
+            padding: 0.65rem 0.85rem;
+            border-bottom: 1px solid var(--border-light);
             vertical-align: top;
+            color: var(--ink-light);
+            font-size: 0.88rem;
+        }
+
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
         }
 
         .data-table tbody tr:hover {
-            background: rgba(52, 152, 219, 0.04);
+            background: rgba(237, 234, 226, 0.4);
         }
 
         .data-table code {
-            background: var(--bg);
-            padding: 0.15rem 0.35rem;
-            border-radius: 3px;
-            font-size: 0.82rem;
-            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            background: var(--bg-warm);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--ink);
         }
 
         /* ===== SPEC CARDS ===== */
         .spec-card {
             background: var(--bg);
             border-radius: 8px;
-            padding: 1.15rem 1.25rem;
+            padding: 1.2rem 1.35rem;
             margin-bottom: 1rem;
-            border-left: 4px solid var(--accent);
+            border-left: 3px solid var(--accent);
         }
 
         .spec-card.highlight {
-            border-left-color: var(--green);
-            background: rgba(39, 174, 96, 0.04);
+            border-left-color: var(--success);
+            background: rgba(43, 122, 75, 0.04);
         }
 
         .spec-card h4 {
-            font-size: 0.98rem;
-            font-weight: 700;
-            color: var(--secondary);
-            margin-bottom: 0.4rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 0.5rem;
         }
 
         .spec-card p {
+            font-family: 'Outfit', sans-serif;
             font-size: 0.9rem;
+            color: var(--ink-light);
             margin-bottom: 0.4rem;
+            line-height: 1.65;
         }
 
         .spec-card .detail-label {
             font-weight: 600;
-            color: var(--text);
+            color: var(--ink);
         }
 
         .spec-card .motivation {
-            color: var(--text-light);
+            color: var(--ink-muted);
             font-style: italic;
-            font-size: 0.88rem;
+            font-size: 0.86rem;
+            margin-top: 0.3rem;
+        }
+
+        .spec-card code {
+            background: var(--bg-warm);
+            padding: 0.1rem 0.35rem;
+            border-radius: 3px;
+            font-size: 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--ink);
         }
 
         /* ===== EQUATION ===== */
         .equation-block {
-            background: var(--primary);
+            background: var(--ink);
             color: #fff;
-            padding: 1.25rem 1.5rem;
-            border-radius: 8px;
+            padding: 1.5rem 2rem;
+            border-radius: 10px;
             text-align: center;
-            margin: 1.25rem 0;
-            font-size: 1.15rem;
-            font-family: 'Georgia', 'Times New Roman', serif;
+            margin: 1.5rem 0;
+            font-size: 1.2rem;
+            font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
             letter-spacing: 0.02em;
             overflow-x: auto;
+            line-height: 1.8;
         }
 
         /* ===== CALLOUT ===== */
         .callout {
-            background: var(--blue-light);
-            border-left: 4px solid var(--accent);
-            padding: 1rem 1.25rem;
+            background: var(--accent-soft);
+            border-left: 3px solid var(--accent);
+            padding: 1.1rem 1.35rem;
             border-radius: 0 8px 8px 0;
-            margin: 1rem 0;
-            font-size: 0.92rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            font-family: 'Outfit', sans-serif;
+            color: var(--ink-light);
+            line-height: 1.7;
         }
 
         .callout strong {
-            color: var(--secondary);
+            color: var(--ink);
         }
 
         /* ===== FOOTER ===== */
         .footer {
             text-align: center;
-            padding: 1.5rem;
-            color: var(--text-light);
-            font-size: 0.8rem;
-            border-top: 1px solid var(--border);
-            margin-top: 2rem;
+            padding: 2rem 1.5rem;
+            color: var(--ink-muted);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 400;
+            border-top: 1px solid var(--border-light);
+            margin-top: 1rem;
+            letter-spacing: 0.01em;
         }
 
         /* ===== RESPONSIVE ===== */
         @media (max-width: 900px) {
             .page-layout {
                 flex-direction: column;
+                padding: 1.5rem 1rem;
             }
             .sidebar {
                 position: static;
@@ -386,6 +529,7 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                 display: flex;
                 flex-wrap: wrap;
                 gap: 0.25rem;
+                padding: 1rem;
             }
             .sidebar h3 {
                 width: 100%;
@@ -396,11 +540,35 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                 gap: 0.25rem;
             }
             .sidebar ul li a {
-                font-size: 0.82rem;
+                font-size: 0.8rem;
+                padding: 0.35rem 0.55rem;
             }
-            .header h1 { font-size: 1.4rem; }
-            .data-table { font-size: 0.78rem; }
-            .data-table thead th, .data-table tbody td { padding: 0.4rem; }
+            .header {
+                padding: 2rem 1.25rem 1.75rem;
+            }
+            .header h1 {
+                font-size: 1.6rem;
+            }
+            .header .subtitle {
+                font-size: 0.9rem;
+            }
+            .card-header {
+                padding: 1.25rem 1.25rem 0.75rem;
+            }
+            .card-body {
+                padding: 0.5rem 1.25rem 1.25rem;
+            }
+            .data-table {
+                font-size: 0.78rem;
+            }
+            .data-table thead th,
+            .data-table tbody td {
+                padding: 0.45rem 0.5rem;
+            }
+            .equation-block {
+                font-size: 1rem;
+                padding: 1.1rem 1rem;
+            }
         }
     </style>
 </head>
@@ -415,6 +583,7 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
     </p>
     <div class="header-nav">
         <a href="dashboard.html" class="back-link">&larr; Back to Dashboard</a>
+        <a href="reproducibility.html" class="back-link">Reproducibility Guide &rarr;</a>
     </div>
 </div>
 
@@ -434,6 +603,7 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                 <li><a href="#land-area">6. Time-Varying Land Area</a></li>
                 <li><a href="#data-sources">7. Data Sources</a></li>
                 <li><a href="#limitations">8. Known Limitations</a></li>
+                <li><a href="#robustness-checks">9. Robustness Checks</a></li>
             </ul>
         </div>
     </nav>
@@ -445,7 +615,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 1: THE ORIGINAL STUDY                             -->
         <!-- ========================================================= -->
         <div class="card" id="original-study">
-            <div class="card-header">1. The Original Study</div>
+            <div class="card-header">
+                <span class="section-title">1. The Original Study</span>
+            </div>
             <div class="card-body">
                 <p>
                     Carruthers &amp; Ulfarsson (2003), <em>&ldquo;Urban Sprawl and the
@@ -482,7 +654,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 2: OUR REPLICATION                                -->
         <!-- ========================================================= -->
         <div class="card" id="replication">
-            <div class="card-header">2. Our Replication</div>
+            <div class="card-header">
+                <span class="section-title">2. Our Replication</span>
+            </div>
             <div class="card-body">
                 <p>
                     This project replicates the original analysis using updated data from
@@ -527,7 +701,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 3: THE MODEL                                      -->
         <!-- ========================================================= -->
         <div class="card" id="model">
-            <div class="card-header">3. The Model</div>
+            <div class="card-header">
+                <span class="section-title">3. The Model</span>
+            </div>
             <div class="card-body">
                 <h3>Regression equation</h3>
                 <div class="equation-block">
@@ -580,7 +756,7 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                         </tr>
                         <tr>
                             <td><code>property_value_per_acre</code></td>
-                            <td>Aggregate property value / urban_land_acres (real 2022$)</td>
+                            <td>Owner-occupied housing value / urban_land_acres (real 2022$). Omits commercial, industrial, and rental property values.</td>
                             <td>All (1&ndash;6)</td>
                         </tr>
                         <tr>
@@ -643,7 +819,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 4: THE SPECIFICATION LADDER                       -->
         <!-- ========================================================= -->
         <div class="card" id="spec-ladder">
-            <div class="card-header">4. The Specification Ladder</div>
+            <div class="card-header">
+                <span class="section-title">4. The Specification Ladder</span>
+            </div>
             <div class="card-body">
                 <p>
                     Rather than reporting a single regression, we estimate six progressively
@@ -911,7 +1089,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 5: CPI DEFLATION                                  -->
         <!-- ========================================================= -->
         <div class="card" id="cpi-deflation">
-            <div class="card-header">5. CPI Deflation</div>
+            <div class="card-header">
+                <span class="section-title">5. CPI Deflation</span>
+            </div>
             <div class="card-body">
                 <h3>Why deflation is necessary</h3>
                 <p>
@@ -972,7 +1152,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 6: TIME-VARYING LAND AREA                         -->
         <!-- ========================================================= -->
         <div class="card" id="land-area">
-            <div class="card-header">6. Time-Varying Land Area</div>
+            <div class="card-header">
+                <span class="section-title">6. Time-Varying Land Area</span>
+            </div>
             <div class="card-body">
                 <h3>The problem</h3>
                 <p>
@@ -1034,7 +1216,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 7: DATA SOURCES                                   -->
         <!-- ========================================================= -->
         <div class="card" id="data-sources">
-            <div class="card-header">7. Data Sources</div>
+            <div class="card-header">
+                <span class="section-title">7. Data Sources</span>
+            </div>
             <div class="card-body">
                 <table class="data-table">
                     <thead>
@@ -1120,7 +1304,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
         <!-- SECTION 8: KNOWN LIMITATIONS                              -->
         <!-- ========================================================= -->
         <div class="card" id="limitations">
-            <div class="card-header">8. Known Limitations</div>
+            <div class="card-header">
+                <span class="section-title">8. Known Limitations</span>
+            </div>
             <div class="card-body">
                 <table class="data-table">
                     <thead>
@@ -1188,9 +1374,18 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                             </td>
                         </tr>
                         <tr>
+                            <td><strong>Static metro definitions</strong></td>
+                            <td>
+                                Counties classified as metropolitan using 2023 CBSA delineations,
+                                applied uniformly to all panel years. Counties that gained or lost
+                                metropolitan status between 2012 and 2022 are not reclassified.
+                                Results are conditional on this static sample definition.
+                            </td>
+                        </tr>
+                        <tr>
                             <td><strong>Sample differences</strong></td>
                             <td>
-                                The county sample uses modern CBSA definitions (2020 vintage)
+                                The county sample uses 2023 CBSA delineations
                                 and yields approximately 394 metropolitan counties, compared to
                                 the original study&rsquo;s 283 counties under 1990s metropolitan
                                 area definitions. Direct coefficient comparisons should be
@@ -1199,6 +1394,74 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SECTION 9: ROBUSTNESS CHECKS                              -->
+        <!-- ========================================================= -->
+        <div class="card" id="robustness-checks">
+            <div class="card-header">
+                <span class="section-title">9. Robustness Checks</span>
+            </div>
+            <div class="card-body">
+                <p>
+                    To assess the sensitivity of our main findings, we re-estimate two
+                    key specifications (Spec 1: state FE + HC1, and Spec 3: county FE +
+                    clustered SEs + demographic controls) on four expenditure categories
+                    that are central to the sprawl&ndash;cost debate: Total Direct
+                    expenditure, Roadways, Sewerage, and Police Protection. Each check
+                    modifies the sample or a key variable to test whether the density
+                    coefficient is robust to the change.
+                </p>
+
+                <h3>The four checks</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Check</th>
+                            <th>Description</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Balanced panel</strong></td>
+                            <td>Restrict the sample to counties present in all three panel years (2012, 2017, 2022).</td>
+                            <td>Ensures that composition changes in the unbalanced panel do not drive results.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Minimum urban land threshold</strong></td>
+                            <td>Exclude counties with fewer than 640 urban acres (1 square mile).</td>
+                            <td>Removes counties whose density measure may be noisy due to very small urban footprints.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Winsorized density</strong></td>
+                            <td>Winsorize the density variable at the 1st and 99th percentiles.</td>
+                            <td>Tests whether extreme density outliers are driving the estimated relationship.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Static UA vintage</strong></td>
+                            <td>Use 2020 Urban Area boundaries for all panel years, making urban land area time-invariant.</td>
+                            <td>Tests whether results depend on the time-varying land area assignment described in Section 6.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Interpretation</h3>
+                <p>
+                    Each check produces 8 regressions (4 categories &times; 2 specs).
+                    If the density coefficient retains a similar sign, magnitude, and
+                    significance level across checks, the finding is considered robust.
+                    If a check substantially alters the coefficient, it signals sensitivity
+                    to that particular modeling choice and warrants further investigation.
+                </p>
+                <p>
+                    Full robustness results are available in the
+                    <a href="dashboard.html#robustness-section">dashboard robustness section</a>,
+                    which provides an interactive table with coefficient estimates,
+                    standard errors, and p-values for each check.
+                </p>
             </div>
         </div>
 
@@ -1211,6 +1474,50 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
     Replication of Carruthers &amp; Ulfarsson (2003)
     &mdash; Data: 2012, 2017, &amp; 2022 Census of Governments
 </div>
+
+<!-- ===== INLINE SCRIPT: Smooth scroll + Active sidebar ===== -->
+<script>
+(function() {
+    var links = document.querySelectorAll('.sidebar ul li a');
+    var sections = [];
+
+    // Collect section elements
+    links.forEach(function(link) {
+        var id = link.getAttribute('href').replace('#', '');
+        var el = document.getElementById(id);
+        if (el) sections.push({ id: id, el: el, link: link });
+    });
+
+    // Smooth scroll on click
+    links.forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            var id = this.getAttribute('href').replace('#', '');
+            var target = document.getElementById(id);
+            if (target) {
+                e.preventDefault();
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                history.pushState(null, '', '#' + id);
+            }
+        });
+    });
+
+    // Highlight active sidebar link on scroll
+    function updateActive() {
+        var scrollPos = window.scrollY + 120;
+        var current = null;
+        for (var i = 0; i < sections.length; i++) {
+            if (sections[i].el.offsetTop <= scrollPos) {
+                current = sections[i];
+            }
+        }
+        links.forEach(function(l) { l.classList.remove('active'); });
+        if (current) current.link.classList.add('active');
+    }
+
+    window.addEventListener('scroll', updateActive, { passive: true });
+    updateActive();
+})();
+</script>
 
 </body>
 </html>"""

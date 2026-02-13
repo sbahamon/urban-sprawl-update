@@ -692,6 +692,11 @@ class TestOutputSchema:
         "per_capita_intergov_revenue",
         # Time fixed effects
         "year_2017", "year_2022",
+        # Robustness columns
+        "in_balanced_panel",
+        "urban_land_acres_static",
+        "density_static",
+        "property_value_per_acre_static",
     ]
 
     def test_all_columns_present(self, panel: pd.DataFrame):
@@ -712,3 +717,59 @@ class TestOutputSchema:
 
     def test_year_is_int(self, panel: pd.DataFrame):
         assert panel["year"].dtype in ("int64", "int32", "Int64")
+
+
+class TestBalancedPanelIndicator:
+    """Verify in_balanced_panel column."""
+
+    def test_in_balanced_panel_column_exists(self, panel: pd.DataFrame):
+        assert "in_balanced_panel" in panel.columns
+
+    def test_balanced_panel_values(self, panel: pd.DataFrame):
+        """All 5 fixture counties appear in all 3 years, so all should be True."""
+        assert panel["in_balanced_panel"].all()
+
+    def test_balanced_panel_dtype(self, panel: pd.DataFrame):
+        assert panel["in_balanced_panel"].dtype == bool
+
+
+class TestStaticUAColumns:
+    """Verify static UA vintage columns (2020 UA for all years)."""
+
+    def test_urban_land_acres_static_exists(self, panel: pd.DataFrame):
+        assert "urban_land_acres_static" in panel.columns
+
+    def test_density_static_exists(self, panel: pd.DataFrame):
+        assert "density_static" in panel.columns
+
+    def test_property_value_per_acre_static_exists(self, panel: pd.DataFrame):
+        assert "property_value_per_acre_static" in panel.columns
+
+    def test_static_land_uses_2022_values(self, panel: pd.DataFrame):
+        """For Harris (48,201), static land should equal 2022 land (105000),
+        and should be the same for all 3 years."""
+        harris = panel[
+            (panel["state_fips"] == "48") & (panel["county_fips"] == "201")
+        ]
+        assert len(harris) == 3
+        assert (harris["urban_land_acres_static"] == 105_000.0).all()
+
+    def test_density_static_computation(self, panel: pd.DataFrame):
+        """For Harris 2017: (500000 + 250000) / 105000 = 7.142857..."""
+        row = panel[
+            (panel["state_fips"] == "48")
+            & (panel["county_fips"] == "201")
+            & (panel["year"] == 2017)
+        ]
+        expected = (500_000 + 250_000) / 105_000
+        assert pytest.approx(row["density_static"].iloc[0], rel=1e-6) == expected
+
+    def test_property_value_per_acre_static_computation(self, panel: pd.DataFrame):
+        """For Harris 2017: 50_000_000_000 * DEFLATOR_2017 / 105000"""
+        row = panel[
+            (panel["state_fips"] == "48")
+            & (panel["county_fips"] == "201")
+            & (panel["year"] == 2017)
+        ]
+        expected = 50_000_000_000 * DEFLATOR_2017 / 105_000
+        assert pytest.approx(row["property_value_per_acre_static"].iloc[0], rel=1e-4) == expected

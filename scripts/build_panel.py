@@ -326,6 +326,17 @@ def construct_variables(panel: pd.DataFrame) -> pd.DataFrame:
         if sfips != omitted_state:
             df[f"state_{sfips}"] = (df["state_fips"] == sfips).astype(int)
 
+    # -- Balanced panel indicator --
+    county_year_counts = df.groupby("county_id")["year"].nunique()
+    balanced_counties = county_year_counts[county_year_counts == 3].index
+    df["in_balanced_panel"] = df["county_id"].isin(balanced_counties)
+
+    # -- Static UA vintage columns (2020 UA for all years) --
+    static_land = df[df["year"] == 2022].set_index("county_id")["urban_land_acres"]
+    df["urban_land_acres_static"] = df["county_id"].map(static_land)
+    df["density_static"] = (df["population"] + df["employment"]) / df["urban_land_acres_static"]
+    df["property_value_per_acre_static"] = df["agg_property_value"] / df["urban_land_acres_static"]
+
     return df
 
 

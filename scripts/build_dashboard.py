@@ -68,7 +68,7 @@ KEY_VARIABLES = [
 VARIABLE_LABELS = {
     "density": "Density (pop+emp/acre)",
     "urban_land_acres": "Urbanized Land (acres)",
-    "property_value_per_acre": "Property Value / Acre",
+    "property_value_per_acre": "Owner-Occupied Housing Value / Urban Acre",
     "per_capita_municipal_govts": "Municipal Govts (per 1K pop)",
     "per_capita_special_districts": "Special Districts (per 1K pop)",
     "central_city": "Central City (dummy)",
@@ -423,6 +423,7 @@ def generate_dashboard_html(results: dict) -> str:
     original_coefficients = results["original_coefficients"]
     zero_counts = results["zero_counts"]
     metadata = results["metadata"]
+    robustness_data = results.get("robustness", {})
 
     # Build data for each section
     density_chart_data = _build_density_chart_data(reg_results, original_coefficients)
@@ -439,6 +440,7 @@ def generate_dashboard_html(results: dict) -> str:
         zero_counts_data=zero_counts_data,
         specs=specs,
         metadata=metadata,
+        robustness_data=robustness_data,
     )
     return html
 
@@ -451,6 +453,7 @@ def _assemble_html(
     zero_counts_data: list,
     specs: dict,
     metadata: dict,
+    robustness_data: dict | None = None,
 ) -> str:
     """Assemble the complete HTML document."""
 
@@ -467,6 +470,7 @@ def _assemble_html(
     std_effects_json = json.dumps(standardized_effects_data, indent=2)
     zero_counts_json = json.dumps(zero_counts_data, indent=2)
     specs_json = json.dumps(specs, indent=2)
+    robustness_json = json.dumps(robustness_data if robustness_data else {}, indent=2)
 
     # Summary stats
     n_counties = metadata.get("n_counties", "N/A")
@@ -488,22 +492,34 @@ def _assemble_html(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231C2431'/><rect x='4' y='14' width='6' height='14' rx='1' fill='%23B5432A'/><rect x='12' y='7' width='6' height='21' rx='1' fill='%23B5432A'/><rect x='20' y='11' width='8' height='17' rx='1' fill='%23B5432A'/></svg>">
     <title>Urban Sprawl &amp; Public Service Costs: Spec Ladder Results</title>
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {{
-            --primary: #1a2332;
-            --secondary: #2c3e50;
-            --accent: #3498db;
-            --bg: #f5f7fa;
-            --card-bg: #ffffff;
-            --text: #2c3e50;
-            --text-light: #7f8c8d;
-            --green: #27ae60;
-            --yellow: #f39c12;
-            --red: #e74c3c;
-            --border: #e1e8ed;
-            --blue-light: #ebf5fb;
+            --bg: #F6F4EF;
+            --bg-warm: #EDEAE2;
+            --card: #FFFFFF;
+            --ink: #1C2431;
+            --ink-light: #3D4A5C;
+            --ink-muted: #7A8494;
+            --ink-faint: #A8B1BD;
+            --accent: #B5432A;
+            --accent-soft: #F0E0DB;
+            --accent-dark: #8E3520;
+            --success: #2B7A4B;
+            --success-bg: rgba(43, 122, 75, 0.07);
+            --warning: #A67B1A;
+            --warning-bg: rgba(166, 123, 26, 0.07);
+            --danger: #B5432A;
+            --danger-bg: rgba(181, 67, 42, 0.06);
+            --border: #DDD6C9;
+            --border-light: #E8E3D9;
+            --shadow-card: 0 1px 4px rgba(28, 36, 49, 0.04), 0 4px 16px rgba(28, 36, 49, 0.04);
+            --shadow-elevated: 0 2px 8px rgba(28, 36, 49, 0.06), 0 8px 32px rgba(28, 36, 49, 0.06);
         }}
 
         * {{
@@ -513,115 +529,214 @@ def _assemble_html(
         }}
 
         body {{
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-                         'Helvetica Neue', Arial, sans-serif;
+            font-family: 'Outfit', sans-serif;
             background: var(--bg);
-            color: var(--text);
+            color: var(--ink);
             line-height: 1.6;
+            font-weight: 400;
         }}
 
+        /* ===== Fade-in animation ===== */
+        @keyframes fadeInUp {{
+            from {{
+                opacity: 0;
+                transform: translateY(12px);
+            }}
+            to {{
+                opacity: 1;
+                transform: translateY(0);
+            }}
+        }}
+
+        .card {{
+            animation: fadeInUp 0.5s ease both;
+        }}
+
+        .card:nth-child(1) {{ animation-delay: 0.05s; }}
+        .card:nth-child(2) {{ animation-delay: 0.10s; }}
+        .card:nth-child(3) {{ animation-delay: 0.15s; }}
+        .card:nth-child(4) {{ animation-delay: 0.20s; }}
+        .card:nth-child(5) {{ animation-delay: 0.25s; }}
+        .card:nth-child(6) {{ animation-delay: 0.30s; }}
+        .card:nth-child(7) {{ animation-delay: 0.35s; }}
+        .card:nth-child(8) {{ animation-delay: 0.40s; }}
+
+        /* ===== HEADER ===== */
         .header {{
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            background-color: var(--ink);
+            background-image:
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 20px 20px;
             color: #fff;
-            padding: 2.5rem 2rem;
+            padding: 3rem 2rem 2.5rem;
             text-align: center;
         }}
 
         .header h1 {{
-            font-size: 2rem;
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 2.6rem;
             font-weight: 700;
-            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.6rem;
+            font-optical-sizing: auto;
         }}
 
         .header .subtitle {{
-            font-size: 1.05rem;
-            opacity: 0.85;
-            max-width: 750px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 300;
+            font-size: 1rem;
+            opacity: 0.7;
+            max-width: 700px;
             margin: 0 auto;
+            line-height: 1.6;
         }}
 
+        .header .methodology-link {{
+            display: inline-block;
+            margin-top: 1rem;
+            padding: 0.45rem 1.2rem;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 999px;
+            color: rgba(255,255,255,0.92);
+            text-decoration: none;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+        }}
+
+        .header .methodology-link:hover {{
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.5);
+        }}
+
+        /* ===== CONTAINER ===== */
         .container {{
             max-width: 1300px;
             margin: 0 auto;
             padding: 2rem 1.5rem;
         }}
 
+        /* ===== CARD ===== */
         .card {{
-            background: var(--card-bg);
+            background: var(--card);
+            border: 1px solid var(--border-light);
             border-radius: 10px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            box-shadow: var(--shadow-card);
             margin-bottom: 2rem;
             overflow: hidden;
         }}
 
-        .card-header {{
-            background: var(--secondary);
-            color: #fff;
-            padding: 1rem 1.5rem;
-            font-size: 1.15rem;
-            font-weight: 600;
-        }}
-
         .card-body {{
-            padding: 1.5rem;
+            padding: 1.75rem;
         }}
 
-        /* Summary stats grid */
+        /* ===== SECTION TITLE ===== */
+        .section-title {{
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--ink);
+            margin-bottom: 0.5rem;
+            padding-bottom: 0.5rem;
+            position: relative;
+            display: inline-block;
+            font-optical-sizing: auto;
+        }}
+
+        .section-title::after {{
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 2px;
+            background: var(--accent);
+        }}
+
+        /* ===== SECTION DESCRIPTION ===== */
+        .section-desc {{
+            font-size: 0.9rem;
+            color: var(--ink-muted);
+            margin-top: 0.75rem;
+            margin-bottom: 1.25rem;
+            line-height: 1.6;
+        }}
+
+        /* ===== STATS GRID ===== */
         .stats-grid {{
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-            gap: 1.25rem;
+            gap: 0;
         }}
 
         .stat-box {{
             text-align: center;
-            padding: 1.25rem;
-            border-radius: 8px;
+            padding: 1.3rem 1rem;
+            border-right: 1px solid var(--border-light);
+            border-bottom: 1px solid var(--border-light);
             background: var(--bg);
         }}
 
+        .stat-box:last-child {{
+            border-right: none;
+        }}
+
         .stat-box .value {{
-            font-size: 1.8rem;
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 1.7rem;
             font-weight: 700;
-            color: var(--accent);
+            color: var(--ink);
+            font-optical-sizing: auto;
         }}
 
         .stat-box .label {{
-            font-size: 0.82rem;
-            color: var(--text-light);
-            margin-top: 0.25rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--ink-muted);
+            margin-top: 0.3rem;
+            font-weight: 500;
         }}
 
-        /* Dropdown selectors */
+        /* ===== DROPDOWN SELECTORS ===== */
         .selector-row {{
             display: flex;
             align-items: center;
             gap: 1.5rem;
-            margin-bottom: 1rem;
+            margin-bottom: 1.25rem;
             flex-wrap: wrap;
         }}
 
         .selector-row label {{
+            font-family: 'Outfit', sans-serif;
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
+            color: var(--ink-light);
         }}
 
         .selector-row select {{
-            padding: 0.5rem 1rem;
-            border: 2px solid var(--border);
+            padding: 0.55rem 1rem;
+            border: 1px solid var(--border);
             border-radius: 6px;
-            font-size: 0.95rem;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
             background: #fff;
+            color: var(--ink);
             cursor: pointer;
             min-width: 260px;
+            transition: border-color 0.2s ease;
         }}
 
         .selector-row select:focus {{
             border-color: var(--accent);
             outline: none;
+            box-shadow: 0 0 0 3px var(--accent-soft);
         }}
 
-        /* Tables */
+        /* ===== TABLES ===== */
         .data-table {{
             width: 100%;
             border-collapse: collapse;
@@ -629,15 +744,17 @@ def _assemble_html(
         }}
 
         .data-table thead th {{
-            background: var(--primary);
-            color: #fff;
-            padding: 0.7rem 0.8rem;
+            background: var(--bg);
+            color: var(--ink-muted);
+            padding: 0.65rem 0.8rem;
             text-align: left;
+            font-family: 'Outfit', sans-serif;
             font-weight: 600;
-            font-size: 0.82rem;
+            font-size: 0.72rem;
             text-transform: uppercase;
-            letter-spacing: 0.03em;
+            letter-spacing: 0.08em;
             white-space: nowrap;
+            border-bottom: 2px solid var(--border);
         }}
 
         .data-table thead th.num {{
@@ -646,125 +763,137 @@ def _assemble_html(
 
         .data-table tbody td {{
             padding: 0.6rem 0.8rem;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid var(--border-light);
+            font-family: 'Outfit', sans-serif;
+        }}
+
+        .data-table tbody tr {{
+            transition: background 0.15s ease;
         }}
 
         .data-table tbody tr:hover {{
-            background: rgba(52, 152, 219, 0.04);
+            background: rgba(181, 67, 42, 0.03);
         }}
 
         .data-table .var-name {{
             font-weight: 600;
             min-width: 180px;
+            color: var(--ink);
         }}
 
         .data-table .num {{
             text-align: right;
-            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-            font-size: 0.83rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
         }}
 
         .data-table .bold-sig {{
             font-weight: 700;
         }}
 
-        /* Color coding for comparison table */
+        /* ===== COLOR CODING (comparison table) ===== */
         .match-sig {{
-            background-color: rgba(39, 174, 96, 0.10) !important;
-            border-left: 4px solid var(--green);
+            background-color: var(--success-bg) !important;
+            border-left: 3px solid var(--success);
         }}
 
         .match-insig {{
-            background-color: rgba(243, 156, 18, 0.10) !important;
-            border-left: 4px solid var(--yellow);
+            background-color: var(--warning-bg) !important;
+            border-left: 3px solid var(--warning);
         }}
 
         .flipped {{
-            background-color: rgba(231, 76, 60, 0.10) !important;
-            border-left: 4px solid var(--red);
+            background-color: var(--danger-bg) !important;
+            border-left: 3px solid var(--danger);
         }}
 
         /* Spec ladder sign highlighting */
-        .sign-pos {{ color: var(--green); }}
-        .sign-neg {{ color: var(--red); }}
+        .sign-pos {{ color: var(--success); }}
+        .sign-neg {{ color: var(--danger); }}
 
-        /* Legend */
+        /* ===== LEGEND ===== */
         .legend {{
             display: flex;
             gap: 1.5rem;
-            margin-bottom: 1rem;
-            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
+            font-size: 0.82rem;
             flex-wrap: wrap;
+            color: var(--ink-light);
         }}
 
         .legend-item {{
             display: flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.45rem;
         }}
 
         .legend-swatch {{
-            width: 16px;
-            height: 16px;
-            border-radius: 3px;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
         }}
 
-        .legend-swatch.green {{ background: var(--green); }}
-        .legend-swatch.yellow {{ background: var(--yellow); }}
-        .legend-swatch.red {{ background: var(--red); }}
+        .legend-swatch.green {{ background: var(--success); }}
+        .legend-swatch.yellow {{ background: var(--warning); }}
+        .legend-swatch.red {{ background: var(--danger); }}
 
-        /* Model info */
+        /* ===== MODEL INFO ===== */
         .model-info {{
             display: flex;
             gap: 2rem;
             margin-top: 0.75rem;
-            font-size: 0.85rem;
-            color: var(--text-light);
+            font-size: 0.82rem;
+            color: var(--ink-muted);
+            font-family: 'Outfit', sans-serif;
         }}
 
         .model-info span {{
+            font-family: 'JetBrains Mono', monospace;
             font-weight: 600;
-            color: var(--text);
+            color: var(--ink);
         }}
 
-        /* Findings */
+        /* ===== FINDINGS ===== */
         .findings-list {{
             list-style: none;
             padding: 0;
+            counter-reset: findings;
         }}
 
         .findings-list li {{
-            padding: 0.75rem 1rem;
-            margin-bottom: 0.5rem;
-            border-radius: 6px;
-            background: var(--bg);
-            line-height: 1.5;
+            padding: 1rem 1.25rem 1rem 3rem;
+            margin-bottom: 0.6rem;
+            border-radius: 8px;
+            background: #F9F7F3;
+            line-height: 1.6;
             position: relative;
-            padding-left: 2.5rem;
+            font-size: 0.9rem;
+            color: var(--ink-light);
         }}
 
         .findings-list li::before {{
             content: attr(data-num);
             position: absolute;
-            left: 0.75rem;
-            top: 0.75rem;
-            width: 1.4rem;
-            height: 1.4rem;
+            left: 0.85rem;
+            top: 1rem;
+            width: 1.5rem;
+            height: 1.5rem;
             background: var(--accent);
             color: #fff;
             border-radius: 50%;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
             display: flex;
             align-items: center;
             justify-content: center;
         }}
 
         .findings-list li strong {{
-            color: var(--secondary);
+            color: var(--ink);
         }}
 
-        /* Zero counts table */
+        /* ===== ZERO COUNTS TABLE ===== */
         .zero-table {{
             width: 100%;
             border-collapse: collapse;
@@ -772,12 +901,16 @@ def _assemble_html(
         }}
 
         .zero-table thead th {{
-            background: var(--primary);
-            color: #fff;
+            background: var(--bg);
+            color: var(--ink-muted);
             padding: 0.65rem 0.8rem;
             text-align: left;
+            font-family: 'Outfit', sans-serif;
             font-weight: 600;
-            font-size: 0.82rem;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            border-bottom: 2px solid var(--border);
         }}
 
         .zero-table thead th.num {{
@@ -786,24 +919,30 @@ def _assemble_html(
 
         .zero-table tbody td {{
             padding: 0.55rem 0.8rem;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid var(--border-light);
+            font-family: 'Outfit', sans-serif;
         }}
 
         .zero-table tbody td.num {{
             text-align: right;
-            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+        }}
+
+        .zero-table tbody tr {{
+            transition: background 0.15s ease;
         }}
 
         .zero-table tbody tr:hover {{
-            background: rgba(52, 152, 219, 0.04);
+            background: rgba(181, 67, 42, 0.03);
         }}
 
         .zero-highlight {{
-            background-color: rgba(231, 76, 60, 0.08) !important;
+            background-color: var(--danger-bg) !important;
             font-weight: 600;
         }}
 
-        /* Standardized effects */
+        /* ===== STANDARDIZED EFFECTS ===== */
         .std-effects-grid {{
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -811,61 +950,73 @@ def _assemble_html(
         }}
 
         .std-effect-card {{
-            background: var(--bg);
+            background: #F9F7F3;
             border-radius: 8px;
             padding: 1rem 1.25rem;
-            border-left: 4px solid var(--accent);
+            border-left: 3px solid var(--accent);
         }}
 
         .std-effect-card .cat-name {{
-            font-weight: 700;
-            font-size: 0.92rem;
-            margin-bottom: 0.35rem;
-            color: var(--secondary);
+            font-family: 'Newsreader', Georgia, serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 0.3rem;
+            color: var(--ink);
         }}
 
         .std-effect-card .effect-text {{
             font-size: 0.85rem;
-            color: var(--text);
+            color: var(--ink-light);
+            font-family: 'Outfit', sans-serif;
         }}
 
         .std-effect-card .effect-value {{
             font-weight: 700;
-            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--ink);
         }}
 
-        /* Chart */
+        /* ===== CHART ===== */
         #density-chart {{
             width: 100%;
             min-height: 450px;
         }}
 
-        /* Footer */
+        /* ===== FOOTER ===== */
         .footer {{
             text-align: center;
             padding: 1.5rem;
-            color: var(--text-light);
+            color: var(--ink-muted);
+            font-family: 'Outfit', sans-serif;
             font-size: 0.8rem;
-            border-top: 1px solid var(--border);
+            border-top: 1px solid var(--border-light);
             margin-top: 2rem;
         }}
 
-        /* Section description */
-        .section-desc {{
-            font-size: 0.9rem;
-            color: var(--text-light);
-            margin-bottom: 1rem;
+        /* ===== NOTE ===== */
+        .note-text {{
+            font-size: 0.8rem;
+            color: var(--ink-muted);
+            margin-top: 0.75rem;
             line-height: 1.5;
         }}
 
-        /* Responsive */
+        /* ===== RESPONSIVE ===== */
         @media (max-width: 768px) {{
-            .header h1 {{ font-size: 1.4rem; }}
+            .header h1 {{ font-size: 1.6rem; }}
+            .header {{ padding: 2rem 1rem 1.5rem; }}
             .stats-grid {{ grid-template-columns: repeat(2, 1fr); }}
+            .stat-box {{ border-right: none; }}
+            .stat-box:nth-child(odd) {{ border-right: 1px solid var(--border-light); }}
             .data-table {{ font-size: 0.78rem; }}
-            .data-table thead th, .data-table tbody td {{ padding: 0.4rem; }}
+            .data-table thead th, .data-table tbody td {{ padding: 0.4rem 0.5rem; }}
+            .zero-table {{ font-size: 0.78rem; }}
+            .zero-table thead th, .zero-table tbody td {{ padding: 0.4rem 0.5rem; }}
             .selector-row {{ flex-direction: column; gap: 0.5rem; }}
-            .selector-row select {{ min-width: 100%; }}
+            .selector-row select {{ min-width: 100%; width: 100%; }}
+            .container {{ padding: 1rem; }}
+            .card-body {{ padding: 1.25rem; }}
+            .std-effects-grid {{ grid-template-columns: 1fr; }}
         }}
     </style>
 </head>
@@ -880,55 +1031,62 @@ def _assemble_html(
         Semilog OLS with a 6-specification robustness ladder across
         {n_counties} metropolitan counties in {n_states} fast-growing US states.
     </p>
-    <p style="margin-top:0.75rem;">
-        <a href="methodology.html"
-           style="color:rgba(255,255,255,0.95);text-decoration:none;
-                  background:rgba(255,255,255,0.12);padding:0.4rem 1rem;
-                  border-radius:5px;font-weight:600;font-size:0.95rem;">
+    <div style="display:flex;justify-content:center;gap:0.75rem;margin-top:1rem;flex-wrap:wrap;">
+        <a href="methodology.html" class="methodology-link">
             Methodology &rarr;
         </a>
-    </p>
+        <a href="reproducibility.html" class="methodology-link">
+            Reproducibility Guide &rarr;
+        </a>
+    </div>
 </div>
 
 <div class="container">
 
     <!-- ===== SUMMARY STATISTICS ===== -->
     <div class="card">
-        <div class="card-header">Summary Statistics</div>
         <div class="card-body">
-            <div class="stats-grid">
-                <div class="stat-box">
-                    <div class="value">~{n_counties}</div>
-                    <div class="label">Counties (varies by year)</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">{len(years)}</div>
-                    <div class="label">Years ({years_str})</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">{total_obs_fmt}</div>
-                    <div class="label">Total Observations</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">{n_regressions}</div>
-                    <div class="label">Models (12 cat. x 6 specs)</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">HC1 + Clustered</div>
-                    <div class="label">Standard Errors</div>
-                </div>
-                <div class="stat-box">
-                    <div class="value">Real 2022</div>
-                    <div class="label">Dollars (CPI-adjusted)</div>
+            <h2 class="section-title">Summary Statistics</h2>
+            <div style="margin-top: 1rem;">
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="value">~{n_counties}</div>
+                        <div class="label">Counties (varies by year)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value">{len(years)}</div>
+                        <div class="label">Years ({years_str})</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value">{total_obs_fmt}</div>
+                        <div class="label">Total Observations</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value">{n_regressions}</div>
+                        <div class="label">Models (12 cat. x 6 specs)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value">HC1 + Clustered</div>
+                        <div class="label">Standard Errors</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="value">Real 2022</div>
+                        <div class="label">Dollars (CPI-adjusted)</div>
+                    </div>
                 </div>
             </div>
+            <p class="note-text">
+                Note: Counties classified as metropolitan under 2023 CBSA delineations,
+                applied uniformly to all panel years. Time-varying urban land area uses
+                2010 UA vintage for 2012/2017 and 2020 UA vintage for 2022.
+            </p>
         </div>
     </div>
 
     <!-- ===== SPEC LADDER COMPARISON TABLE ===== -->
     <div class="card" id="spec-ladder-section">
-        <div class="card-header">Specification Ladder: Density Coefficient Across 6 Specs</div>
         <div class="card-body">
+            <h2 class="section-title">Specification Ladder</h2>
             <p class="section-desc">
                 The spec ladder shows how the density coefficient changes across
                 6 progressively different model specifications. Spec 1 matches the
@@ -966,11 +1124,11 @@ def _assemble_html(
 
     <!-- ===== DENSITY COEFFICIENT BAR CHART ===== -->
     <div class="card">
-        <div class="card-header">Density Coefficient Comparison: Original (1992) vs Updated Spec 1 (2022)</div>
         <div class="card-body">
+            <h2 class="section-title">Density Coefficient Comparison</h2>
             <p class="section-desc">
-                Comparing original paper density coefficients with our Spec 1 baseline
-                replication. Error bars show 95% confidence intervals. Original paper
+                Comparing Original (1992) vs Updated Spec 1 (2022) density coefficients.
+                Error bars show 95% confidence intervals. Original paper
                 used 1982&ndash;92 data; updated results use 2012&ndash;2022 panel in real 2022 dollars.
             </p>
             <div id="density-chart"></div>
@@ -979,8 +1137,8 @@ def _assemble_html(
 
     <!-- ===== STANDARDIZED EFFECTS ===== -->
     <div class="card" id="standardized-effects-section">
-        <div class="card-header">Standardized Effects: +1 SD Density Change</div>
         <div class="card-body">
+            <h2 class="section-title">Standardized Effects: +1 SD Density Change</h2>
             <p class="section-desc">
                 For each expenditure category, the standardized effect shows the
                 percentage change in per capita spending associated with a one
@@ -1006,8 +1164,8 @@ def _assemble_html(
 
     <!-- ===== ZERO COUNTS TABLE ===== -->
     <div class="card" id="zero-counts-section">
-        <div class="card-header">Zero-Value Expenditure Counts</div>
         <div class="card-body">
+            <h2 class="section-title">Zero-Value Expenditure Counts</h2>
             <p class="section-desc">
                 Number and percentage of county-year observations with zero
                 expenditure in each category. This justifies the ln(1+y)
@@ -1032,8 +1190,12 @@ def _assemble_html(
 
     <!-- ===== ORIGINAL VS UPDATED COMPARISON TABLE ===== -->
     <div class="card">
-        <div class="card-header">Coefficient Comparison: Original (1992) vs Updated Spec 1 (2022)</div>
         <div class="card-body">
+            <h2 class="section-title">Coefficient Comparison: Original vs Updated</h2>
+            <p class="section-desc">
+                Original (1992) vs Updated Spec 1 (2022) coefficient comparison
+                for all 8 key variables.
+            </p>
             <div class="selector-row">
                 <label for="model-select">Expenditure Model:</label>
                 <select id="model-select">
@@ -1074,56 +1236,95 @@ def _assemble_html(
         </div>
     </div>
 
+    <!-- ===== ROBUSTNESS CHECKS ===== -->
+    <div class="card" id="robustness-section">
+        <div class="card-body">
+            <h2 class="section-title">Robustness Checks</h2>
+            <p class="section-desc">
+                Four robustness checks re-estimate Specs 1 and 3 on four key expenditure
+                categories (Total Direct, Roadways, Sewerage, Police Protection) under
+                alternative sample restrictions or variable definitions. Use the dropdown
+                to view results from each check.
+            </p>
+            <div class="selector-row">
+                <label for="robustness-select">Robustness Check:</label>
+                <select id="robustness-select" onchange="updateRobustness(this.value)">
+                    <option value="balanced_panel">Balanced Panel (counties in all 3 years)</option>
+                    <option value="min_land_threshold">Min Urban Land Threshold (640 acres)</option>
+                    <option value="winsorized_density">Winsorized Density (1st/99th pctile)</option>
+                    <option value="static_ua_vintage">Static UA Vintage (2020 UA for all years)</option>
+                </select>
+            </div>
+            <p id="robustness-desc" class="section-desc" style="margin-top:0;"></p>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Spec</th>
+                        <th class="num">Density Coeff</th>
+                        <th class="num">Density SE</th>
+                        <th class="num">p-value</th>
+                        <th class="num">N</th>
+                    </tr>
+                </thead>
+                <tbody id="robustness-tbody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- ===== KEY FINDINGS ===== -->
     <div class="card">
-        <div class="card-header">Key Findings</div>
         <div class="card-body">
-            <ol class="findings-list">
-                <li data-num="1">
-                    <strong>Density is not consistently associated with lower per capita costs.</strong>
-                    The original paper found that higher density was associated with significantly
-                    lower per capita costs for most expenditure categories (negative density
-                    coefficients in 9 of 12 models). In the updated 2012&ndash;2022 panel,
-                    density coefficients are near zero or positive in most categories under the
-                    baseline specification. The conditional correlation between density and spending
-                    is sensitive to specification choice.
-                </li>
-                <li data-num="2">
-                    <strong>The density effect depends on specification.</strong>
-                    The spec ladder reveals that the density coefficient is sensitive to
-                    the choice of fixed effects (state vs. county), standard error clustering,
-                    and inclusion of revenue controls. This highlights the importance of
-                    robustness testing rather than relying on a single specification.
-                </li>
-                <li data-num="3">
-                    <strong>Revenue variables remain robustly associated with spending</strong> &mdash;
-                    the most consistent finding across both time periods and all specifications.
-                    Per capita local tax revenue and intergovernmental revenue are highly
-                    significant and positive in nearly every model.
-                    Note: revenue controls are endogenous &mdash; Spec 5 shows results
-                    without them.
-                </li>
-                <li data-num="4">
-                    <strong>Other Transportation: the one category where the original
-                    finding replicates.</strong> The density coefficient remains positive
-                    and is associated with higher spending, consistent with the original
-                    paper. This includes transit, airports, and ports &mdash; services
-                    where economies of density favor more spending, not less.
-                </li>
-                <li data-num="5">
-                    <strong>Dollars are now inflation-adjusted.</strong>
-                    All expenditure and revenue variables are deflated to real 2022
-                    dollars using CPI-U annual averages. The 2012 panel year was added
-                    for improved identification (T=3 vs. the original T=2).
-                </li>
-                <li data-num="6">
-                    <strong>The spatial extent effect persists.</strong> Urbanized land
-                    area remains positively associated with per capita costs in most
-                    models under State FE specifications, consistent with the original
-                    finding that counties covering more geographic area face higher
-                    per-capita costs for service delivery.
-                </li>
-            </ol>
+            <h2 class="section-title">Key Findings</h2>
+            <div style="margin-top: 1rem;">
+                <ol class="findings-list">
+                    <li data-num="1">
+                        <strong>Density is not consistently associated with lower per capita costs.</strong>
+                        The original paper found that higher density was associated with significantly
+                        lower per capita costs for most expenditure categories (negative density
+                        coefficients in 9 of 12 models). In the updated 2012&ndash;2022 panel,
+                        density coefficients are near zero or positive in most categories under the
+                        baseline specification. The conditional correlation between density and spending
+                        is sensitive to specification choice.
+                    </li>
+                    <li data-num="2">
+                        <strong>The density effect depends on specification.</strong>
+                        The spec ladder reveals that the density coefficient is sensitive to
+                        the choice of fixed effects (state vs. county), standard error clustering,
+                        and inclusion of revenue controls. This highlights the importance of
+                        robustness testing rather than relying on a single specification.
+                    </li>
+                    <li data-num="3">
+                        <strong>Revenue variables remain robustly associated with spending</strong> &mdash;
+                        the most consistent finding across both time periods and all specifications.
+                        Per capita local tax revenue and intergovernmental revenue are highly
+                        significant and positive in nearly every model.
+                        Note: revenue controls are endogenous &mdash; Spec 5 shows results
+                        without them.
+                    </li>
+                    <li data-num="4">
+                        <strong>Other Transportation: the one category where the original
+                        finding replicates.</strong> The density coefficient remains positive
+                        and is associated with higher spending, consistent with the original
+                        paper. This includes transit, airports, and ports &mdash; services
+                        where economies of density favor more spending, not less.
+                    </li>
+                    <li data-num="5">
+                        <strong>Dollars are now inflation-adjusted.</strong>
+                        All expenditure and revenue variables are deflated to real 2022
+                        dollars using CPI-U annual averages. The 2012 panel year was added
+                        for improved identification (T=3 vs. the original T=2).
+                    </li>
+                    <li data-num="6">
+                        <strong>The spatial extent effect persists.</strong> Urbanized land
+                        area remains positively associated with per capita costs in most
+                        models under State FE specifications, consistent with the original
+                        finding that counties covering more geographic area face higher
+                        per-capita costs for service delivery.
+                    </li>
+                </ol>
+            </div>
         </div>
     </div>
 
@@ -1142,6 +1343,7 @@ var specLadderData = {spec_ladder_json};
 var stdEffectsData = {std_effects_json};
 var zeroCounts = {zero_counts_json};
 var specsInfo = {specs_json};
+var robustnessData = {robustness_json};
 
 // ===== HELPERS =====
 function formatCoef(val) {{
@@ -1174,7 +1376,7 @@ function updateSpecLadder(category) {{
         var coefSign = spec.density_coef !== null ? (spec.density_coef >= 0 ? 1 : -1) : 0;
         if (idx === 0) firstSign = coefSign;
         var signChanged = (firstSign !== null && coefSign !== 0 && coefSign !== firstSign);
-        if (signChanged) tr.style.backgroundColor = 'rgba(231, 76, 60, 0.06)';
+        if (signChanged) tr.style.backgroundColor = 'rgba(181, 67, 42, 0.06)';
 
         var isSig = spec.density_p !== null && spec.density_p < 0.05;
 
@@ -1202,7 +1404,7 @@ function updateSpecLadder(category) {{
         // Revenue
         var td5 = document.createElement('td');
         td5.textContent = spec.revenue_included ? 'Yes' : 'No';
-        if (!spec.revenue_included) td5.style.color = 'var(--red)';
+        if (!spec.revenue_included) td5.style.color = 'var(--danger)';
         tr.appendChild(td5);
 
         // Extra Controls
@@ -1253,7 +1455,7 @@ function updateSpecLadder(category) {{
         y: chartData.original,
         name: 'Original (1982-92)',
         type: 'bar',
-        marker: {{ color: 'rgba(52, 73, 94, 0.75)' }}
+        marker: {{ color: 'rgba(122, 132, 148, 0.6)' }}
     }};
 
     var trace2 = {{
@@ -1261,12 +1463,12 @@ function updateSpecLadder(category) {{
         y: chartData.updated,
         name: 'Updated (2012-22)',
         type: 'bar',
-        marker: {{ color: 'rgba(52, 152, 219, 0.80)' }},
+        marker: {{ color: 'rgba(181, 67, 42, 0.85)' }},
         error_y: {{
             type: 'data',
             array: chartData.errors,
             visible: true,
-            color: 'rgba(44, 62, 80, 0.5)',
+            color: 'rgba(28, 36, 49, 0.4)',
             thickness: 1.5,
             width: 4
         }}
@@ -1277,9 +1479,9 @@ function updateSpecLadder(category) {{
         yaxis: {{
             title: 'Density Coefficient',
             zeroline: true,
-            zerolinewidth: 2,
-            zerolinecolor: '#e74c3c',
-            gridcolor: 'rgba(0,0,0,0.06)'
+            zerolinewidth: 1,
+            zerolinecolor: 'rgba(28, 36, 49, 0.15)',
+            gridcolor: 'rgba(0,0,0,0.04)'
         }},
         xaxis: {{
             tickangle: -35,
@@ -1294,14 +1496,14 @@ function updateSpecLadder(category) {{
         margin: {{ t: 40, b: 120, l: 70, r: 30 }},
         plot_bgcolor: 'rgba(0,0,0,0)',
         paper_bgcolor: 'rgba(0,0,0,0)',
-        font: {{ family: '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif' }},
+        font: {{ family: "'Outfit', sans-serif" }},
         shapes: [{{
             type: 'line',
             x0: -0.5,
             x1: chartData.categories.length - 0.5,
             y0: 0,
             y1: 0,
-            line: {{ color: '#e74c3c', width: 1.5, dash: 'dot' }}
+            line: {{ color: 'rgba(28, 36, 49, 0.15)', width: 1, dash: 'dot' }}
         }}]
     }};
 
@@ -1449,6 +1651,73 @@ function updateComparisonTable(category) {{
     }});
 }})();
 
+// ===== ROBUSTNESS CHECKS =====
+function updateRobustness(checkName) {{
+    var check = robustnessData[checkName];
+    var tbody = document.getElementById('robustness-tbody');
+    var descEl = document.getElementById('robustness-desc');
+    while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+    if (!check) {{
+        descEl.textContent = 'No data available for this check.';
+        return;
+    }}
+
+    descEl.textContent = check.description || '';
+
+    var categories = ['total_direct', 'roadways', 'sewerage', 'police_protection'];
+    var catLabels = {{
+        'total_direct': 'Total Direct',
+        'roadways': 'Roadways',
+        'sewerage': 'Sewerage',
+        'police_protection': 'Police Protection'
+    }};
+    var specs = ['spec_1', 'spec_3'];
+    var specLabels = {{'spec_1': 'Spec 1', 'spec_3': 'Spec 3'}};
+
+    categories.forEach(function(cat) {{
+        specs.forEach(function(sid) {{
+            var reg = (check.results && check.results[cat] && check.results[cat][sid]) || null;
+            var tr = document.createElement('tr');
+
+            var tdCat = document.createElement('td');
+            tdCat.textContent = catLabels[cat] || cat;
+            tr.appendChild(tdCat);
+
+            var tdSpec = document.createElement('td');
+            tdSpec.textContent = specLabels[sid] || sid;
+            tr.appendChild(tdSpec);
+
+            var tdCoef = document.createElement('td');
+            tdCoef.className = 'num';
+            tdCoef.textContent = reg ? formatCoef(reg.coefficients.density) : 'N/A';
+            tr.appendChild(tdCoef);
+
+            var tdSE = document.createElement('td');
+            tdSE.className = 'num';
+            tdSE.textContent = reg ? formatCoef(reg.std_errors.density) : 'N/A';
+            tr.appendChild(tdSE);
+
+            var tdP = document.createElement('td');
+            tdP.className = 'num';
+            if (reg && reg.p_values && reg.p_values.density !== undefined) {{
+                tdP.textContent = reg.p_values.density.toFixed(4);
+                if (reg.p_values.density < 0.05) tdP.classList.add('bold-sig');
+            }} else {{
+                tdP.textContent = 'N/A';
+            }}
+            tr.appendChild(tdP);
+
+            var tdN = document.createElement('td');
+            tdN.className = 'num';
+            tdN.textContent = reg ? reg.n_obs : 'N/A';
+            tr.appendChild(tdN);
+
+            tbody.appendChild(tr);
+        }});
+    }});
+}}
+
 // ===== INITIALIZE =====
 var firstCat = '{EXPENDITURE_CATEGORIES[0]}';
 
@@ -1469,6 +1738,9 @@ document.getElementById('model-select').addEventListener('change', function() {{
     updateComparisonTable(this.value);
 }});
 updateComparisonTable(firstCat);
+
+// Robustness checks
+updateRobustness('balanced_panel');
 </script>
 
 </body>
