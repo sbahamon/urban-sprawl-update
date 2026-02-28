@@ -24,3 +24,6 @@ data/raw/
 .vscode/
 *.swp
 *.swo
+
+# Claude Code local config
+.claude/

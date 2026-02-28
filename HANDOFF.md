@@ -13,7 +13,7 @@ Built by a non-academic researcher with [Claude Code](https://claude.ai/claude-c
 - **Methodology page**: `output/methodology.html` — 9 sections including robustness checks, notes non-academic + Claude Code authorship
 - **Reproducibility guide**: `output/reproducibility.html` — 8-section human researcher guide
 - **Agent guide**: `reproducibility.md` — comprehensive AI agent walkthrough
-- **Git**: 3 commits on `main` branch. All work committed.
+- **Git**: All work committed on `main` branch.
 
 ## Completed Work: Robustness Checks (from second audit)
 

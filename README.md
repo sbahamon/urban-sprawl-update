@@ -59,7 +59,7 @@ Arizona, California, Colorado, Florida, Georgia, Idaho, Nevada, New Mexico, Nort
 ## Testing
 
 ```bash
-uv run pytest tests/ -v    # 383+ tests
+uv run pytest tests/ -v    # 393 tests
 ```
 
 ## Citation
