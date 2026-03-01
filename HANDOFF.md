@@ -7,7 +7,7 @@ Built by a non-academic researcher with [Claude Code](https://claude.ai/claude-c
 
 ## Project Status
 - **393 tests passing** (`uv run pytest tests/ -v`)
-- **Panel**: 1,148 rows (393 counties in 2012/2017, 362 in 2022), 74 columns, CPI-deflated to real 2022 dollars, time-varying land area
+- **Panel**: 1,148 rows (394 unique counties: 393 in 2012/2017, 362 in 2022, 361 in all 3 years), 74 columns, CPI-deflated to real 2022 dollars, time-varying land area
 - **Regressions**: 72 main regressions (12 categories × 6 specs) + 32 robustness regressions (4 checks × 4 categories × 2 specs), all successful
 - **Dashboard**: `output/dashboard.html` — spec ladder table, standardized effects, zero counts, robustness section, associational language
 - **Methodology page**: `output/methodology.html` — 9 sections including robustness checks, notes non-academic + Claude Code authorship
@@ -125,13 +125,13 @@ ln(per_capita_expenditure_it) = α + FE + β·X_it + ε_it
 - Base IVs: density, urban_land_acres, property_value_per_acre, per_capita_municipal_govts, per_capita_special_districts, central_city
 - Revenue controls (Specs 1-4, 6): per_capita_local_tax_revenue, per_capita_intergov_revenue
 - Extra controls (Specs 3-6): poverty_rate, pct_under_18, pct_65_plus
-- State FE: TX omitted; County FE: ~394 dummies; Year FE: 2012 omitted (year_2017, year_2022)
+- State FE: TX omitted; County FE: up to 394 dummies; Year FE: 2012 omitted (year_2017, year_2022)
 
 ## Robustness Checks (4 checks × 4 categories × 2 specs = 32 regressions)
 
 | Check | Description | Re-runs |
 |-------|-------------|---------|
-| Balanced panel | Restrict to counties present in all 3 years | Specs 1 & 3 on total_direct, roadways, sewerage, police_protection |
+| Balanced panel | Restrict to 361 counties present in all 3 years | Specs 1 & 3 on total_direct, roadways, sewerage, police_protection |
 | Min land threshold | Exclude counties with <640 urban acres (1 sq mi) | Same |
 | Winsorized density | Clip density at 1st/99th percentiles | Same |
 | Static UA vintage | Use 2020 UA land area for all years (time-invariant) | Same |

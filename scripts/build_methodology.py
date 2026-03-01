@@ -690,9 +690,9 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                         delineation files &mdash; rather than the USDA NRI used in the original.
                     </li>
                     <li>
-                        <strong>Sample:</strong> Approximately 394 metropolitan counties
-                        (defined using modern CBSA delineations), yielding 1,148 county-year
-                        observations across the 3-year panel.
+                        <strong>Sample:</strong> 394 metropolitan counties
+                        (defined using 2023 CBSA delineations; 393 in 2012/2017, 362 in 2022),
+                        yielding 1,148 county-year observations across the 3-year panel.
                     </li>
                     <li>
                         <strong>Inflation adjustment:</strong> All dollar amounts are deflated
@@ -875,7 +875,7 @@ _METHODOLOGY_HTML = r"""<!DOCTYPE html>
                     <h4>Spec 2 &mdash; County Fixed Effects</h4>
                     <p>
                         <span class="detail-label">What changed:</span>
-                        Replace state FE with county FE (~393 dummies); switch from HC1
+                        Replace state FE with county FE (up to 394 dummies); switch from HC1
                         to clustered standard errors (by county).
                     </p>
                     <p>

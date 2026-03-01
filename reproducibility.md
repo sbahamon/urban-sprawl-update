@@ -13,7 +13,7 @@ This replication updates the analysis to 2012-2022 using Census Bureau data from
 **Key finding:** The density-spending relationship is specification-sensitive. The original paper's negative density coefficients (higher density associated with lower costs) do not consistently replicate with modern data and alternative specifications.
 
 **Produces:**
-- Analysis panel: ~1,148 county-year observations across 3 waves (2012, 2017, 2022)
+- Analysis panel: 1,148 county-year observations (394 unique counties: 393 in 2012/2017, 362 in 2022) across 3 waves
 - 104 regressions: 72 main (12 expenditure categories x 6 specifications) + 32 robustness checks (4 categories x 2 specs x 4 checks)
 - Interactive HTML dashboard with Plotly charts and comparison tables
 - Methodology page documenting the full approach
@@ -350,10 +350,10 @@ uv run python scripts/06_fetch_metro_defs.py
    - Property value: already in actual dollars, just multiply by deflator
 5. Construct derived variables: county_id, density, property_value_per_acre, per_capita rates, demographic rates
 6. Add state fixed effects (13 dummies, TX/48 omitted) and year fixed effects (year_2017, year_2022; 2012 omitted)
-7. Add robustness columns: balanced panel indicator, static UA vintage columns
-8. Filter: drop rows with population=0 or urban_land_acres=0
+7. Filter: drop rows with population=0 or urban_land_acres=0
+8. Add robustness columns: balanced panel indicator, static UA vintage columns (computed after filtering so the balanced panel flag reflects the final sample)
 
-**Output:** `data/final/analysis_panel.parquet` (~1,148 rows, ~74 columns)
+**Output:** `data/final/analysis_panel.parquet` (1,148 rows, 74 columns)
 
 ```bash
 uv run python scripts/10_build_panel.py
@@ -689,7 +689,7 @@ uv run pytest tests/test_build_panel.py -v
 uv run pytest tests/ -v --tb=short
 ```
 
-The full test suite contains 383+ tests.
+The full test suite contains 393 tests.
 
 ---
 

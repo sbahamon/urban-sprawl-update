@@ -1050,8 +1050,8 @@ def _assemble_html(
             <div style="margin-top: 1rem;">
                 <div class="stats-grid">
                     <div class="stat-box">
-                        <div class="value">~{n_counties}</div>
-                        <div class="label">Counties (varies by year)</div>
+                        <div class="value">{n_counties}</div>
+                        <div class="label">Unique Counties</div>
                     </div>
                     <div class="stat-box">
                         <div class="value">{len(years)}</div>

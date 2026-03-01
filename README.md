@@ -2,7 +2,7 @@
 
 Modern replication and update of Carruthers & Ulfarsson (2003) "Urban Sprawl and the Cost of Public Services," published in the *Journal of Planning Education and Research*.
 
-This project re-estimates the relationship between urban density and per capita public service costs using 2012–2022 Census Bureau data across 14 fast-growing US states (~394 metropolitan counties, 1,148 county-year observations).
+This project re-estimates the relationship between urban density and per capita public service costs using 2012–2022 Census Bureau data across 14 fast-growing US states (394 metropolitan counties, 1,148 county-year observations).
 
 Built by a non-academic researcher with [Claude Code](https://claude.ai/claude-code) and curiosity.
 

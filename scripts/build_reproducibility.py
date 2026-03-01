@@ -670,7 +670,7 @@ _REPRODUCIBILITY_HTML = r"""<!DOCTYPE html>
                 <ul>
                     <li>
                         <strong>Analysis panel:</strong> A county-year panel dataset
-                        (~1,148 observations, 74 columns) combining expenditure, revenue,
+                        (1,148 observations across 394 counties, 74 columns) combining expenditure, revenue,
                         demographic, employment, land area, and governance data for
                         metropolitan counties in 14 states across 2012, 2017, and 2022.
                     </li>
@@ -1455,7 +1455,7 @@ _REPRODUCIBILITY_HTML = r"""<!DOCTYPE html>
                     <span class="cmd">uv run pytest tests/ -v</span>
                 </div>
                 <p>
-                    The project includes 383+ automated tests that collectively verify
+                    The project includes 393 automated tests that collectively verify
                     every stage of the pipeline. All tests can run without network access
                     or a Census API key because they use fixture data stored in
                     <code>data/fixtures/</code>.
